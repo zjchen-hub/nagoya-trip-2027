@@ -1535,7 +1535,10 @@
       <div class="expense-card">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
           <h3 style="margin:0;">💴 <span id="expense-day-title">Day 1</span> 隨手記帳</h3>
-          <span class="badge badge-aqua" id="sync-status-badge">📱 手機本機自動儲存</span>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="badge badge-aqua" id="sync-status-badge">📱 手機本機自動儲存</span>
+            <button type="button" class="btn-xs" id="btn-sync-now" title="立即從 Google 試算表重新同步" style="display:none;">🔄 同步</button>
+          </div>
         </div>
 
         <div class="rate-bar">
@@ -1570,8 +1573,9 @@
           <input type="number" id="exp-amount" class="input-field" placeholder="輸入金額" min="1" inputmode="decimal" />
         </div>
 
-        <div style="margin-bottom:8px;">
-          <input type="text" id="exp-remark" class="input-field" placeholder="備註（選填，例：幫媽買、退稅、折扣）" />
+        <div class="expense-grid-2">
+          <input type="text" id="exp-payer" class="input-field" placeholder="付款人（選填，記住上次名字）" aria-label="付款人" />
+          <input type="text" id="exp-remark" class="input-field" placeholder="備註（選填，例：幫媽買、退稅）" aria-label="備註" />
         </div>
 
         <label class="checkbox-row" for="exp-fee-check">
@@ -1629,40 +1633,128 @@
       <div class="card">
         <h2>☁️ 記帳同步 Google 試算表 & 匯出</h2>
         <p style="font-size:0.9rem; color:var(--pine-green); margin-bottom:10px;">
-          欄位結構比照「東京旅遊花費表」（日期、項目、台幣、手續費、日幣、匯率、結帳方式、分類），可匯出 CSV 或自動寫入您的 Google 試算表。
+          已建立專屬共用試算表「<strong>2027 名古屋北陸旅遊記帳表</strong>」（含「總花費」、「代購」與自動統計「統計總覽」分頁）。綁定 Apps Script 同步網址後，所有旅伴新增與刪除的花費都會雙向即時同步！
         </p>
 
-        <div style="display:grid; gap:8px; margin-bottom:12px;">
-          <button type="button" class="btn-sm btn-green" id="btn-export-csv" style="width:100%;">📥 下載完整花費 CSV 檔（相容 Excel / Google 試算表）</button>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+          <a href="https://docs.google.com/spreadsheets/d/1GkEC29f2woDV9CtBIJY1pDJoDm8RXbsFVn5Nt6ra8Fg/edit" target="_blank" rel="noopener" class="btn-sm btn-blue" style="text-align:center;">📊 開啟共用記帳試算表</a>
+          <button type="button" class="btn-sm btn-green" id="btn-export-csv">📥 下載完整花費 CSV</button>
         </div>
 
         <div style="background:var(--tint-blue); border:1.5px solid var(--hakata-blue); border-radius:12px; padding:12px;">
-          <label for="gas-webhook-url" style="font-weight:700; display:block; margin-bottom:6px;">
-            🔗 Google Apps Script 同步網址（選填）：
-          </label>
-          <input type="url" id="gas-webhook-url" class="input-field" placeholder="貼上 https://script.google.com/macros/s/.../exec" style="margin-bottom:8px;" />
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-            <button type="button" class="btn-sm btn-blue" id="btn-save-gas">儲存同步網址</button>
-            <button type="button" class="btn-sm" id="btn-toggle-gas-guide">查看綁定教學</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <label for="gas-webhook-url" style="font-weight:700;">
+              🔗 Google Apps Script 同步網址：
+            </label>
+            <span class="badge badge-aqua" id="ref-sync-status">尚未連線</span>
           </div>
+          <input type="url" id="gas-webhook-url" class="input-field" placeholder="貼上 https://script.google.com/macros/s/.../exec" style="margin-bottom:8px;" />
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+            <button type="button" class="btn-sm btn-blue" id="btn-save-gas">儲存並測試連線</button>
+            <button type="button" class="btn-sm btn-green" id="btn-ref-sync-now">🔄 立即雙向同步</button>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+            <button type="button" class="btn-sm" id="btn-upload-local">⬆️ 上傳本機舊記帳</button>
+            <button type="button" class="btn-sm" id="btn-copy-share-link">🔗 複製旅伴共用連結</button>
+          </div>
+          <button type="button" class="btn-sm" id="btn-toggle-gas-guide" style="width:100%;">📖 查看 3 分鐘綁定教學與程式碼</button>
+          <div id="gas-sync-msg" style="font-size:0.84rem; color:var(--pine-green); font-weight:700; margin-top:8px; min-height:1.1em;"></div>
 
           <div id="gas-guide-panel" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed var(--hakata-blue); font-size:0.86rem;">
-            <div><strong>3 步驟開啟自動同步（3 分鐘完成）：</strong></div>
-            <div>1. 打開您的 Google 試算表 → 上方選單「擴充功能」→「Apps Script」。</div>
-            <div>2. 刪除預設內容，貼上以下程式碼並點「部署 → 新增部署 → 網頁應用程式（誰可以存取選：所有人）」：</div>
-            <div class="code-box" id="gas-sample-code">function doPost(e) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var data = JSON.parse(e.postData.contents);
-  var sheetName = data.category === '代購項目' ? '代購' : '總花費';
-  var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(['日期', '項目', '費用(NTD)', '手續費(NTD)', '費用(JPY)', '手續費(JPY)', '匯率', '結帳', '備註']);
-  }
-  sheet.appendRow([data.date, data.note, data.ntd, data.feeNtd, data.jpy, data.feeJpy, data.rate, data.payment, data.remark]);
-  return ContentService.createTextOutput('OK');
+            <div><strong>3 步驟開啟多人雙向同步：</strong></div>
+            <div>1. 點上方「開啟共用記帳試算表」→ 上方選單「擴充功能」→「Apps Script」。</div>
+            <div>2. 刪除編輯器預設內容，貼上以下完整程式碼並儲存（完整檔案亦收錄於儲存庫 <code>apps-script/Code.gs</code>），再點「部署 → 新增部署 → 類型選：網頁應用程式」。</div>
+            <div style="margin:4px 0; padding:6px 8px; background:#FFFFFF; border:1px dashed var(--hakata-blue); border-radius:8px;">
+              <div>• <strong>執行身分</strong>：我（您的 Google 帳號）</div>
+              <div>• <strong>誰可以存取</strong>：所有人</div>
+            </div>
+            <div class="code-box" id="gas-sample-code">var SPREADSHEET_ID = '1GkEC29f2woDV9CtBIJY1pDJoDm8RXbsFVn5Nt6ra8Fg';
+var SHEET_MAIN = '總花費';
+var SHEET_PROXY = '代購';
+var HEADERS = ['ID','日期','分類','項目','付款人','幣別','費用(NTD)','手續費(NTD)','費用(JPY)','手續費(JPY)','匯率','結帳方式','備註','記錄時間'];
+
+function getSpreadsheet_() { return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID); }
+function getOrCreateSheet_(ss, name) { var s = ss.getSheetByName(name) || ss.insertSheet(name); if (s.getLastRow() === 0) s.appendRow(HEADERS); return s; }
+function jsonOutput_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
+function formatDateCell_(v, tz) {
+  if (!v) return '';
+  if (Object.prototype.toString.call(v) === '[object Date]' &amp;&amp; !isNaN(v.getTime())) return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  var m = String(v).trim().match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : String(v).trim();
+}
+function sanitizeText_(v) { var s = v == null ? '' : String(v).trim(); return /^[=+\-@]/.test(s) ? "'" + s : s; }
+function toNum_(v) { var n = Number(v); return isNaN(n) ? 0 : n; }
+function rowToRecord_(r, name, idx, tz) {
+  var id = r[0] !== '' &amp;&amp; r[0] != null ? String(r[0]).trim() : '';
+  var note = String(r[3] || '').trim(), jpy = toNum_(r[8]), ntd = toNum_(r[6]);
+  if (!id &amp;&amp; !note &amp;&amp; jpy === 0 &amp;&amp; ntd === 0) return null;
+  var rate = (r[10] === '' || r[10] == null || r[10] === '-') ? '-' : (isNaN(Number(r[10])) ? String(r[10]) : Number(r[10]));
+  return { id: id || ('sheet-' + name + '-' + idx), date: formatDateCell_(r[1], tz), category: String(r[2] || (name === SHEET_PROXY ? '代購項目' : '總花費')).trim(),
+    note: note || '旅遊消費', payer: String(r[4] || '').trim(), currency: String(r[5] || (jpy &gt; 0 ? 'JPY' : 'TWD')).trim() === 'TWD' ? 'TWD' : 'JPY',
+    ntd: ntd, feeNtd: toNum_(r[7]), jpy: jpy, feeJpy: toNum_(r[9]), rate: rate, payment: String(r[11] || 'Cash').trim(), remark: String(r[12] || '').trim(),
+    createdAt: r[13] ? (Object.prototype.toString.call(r[13]) === '[object Date]' ? Utilities.formatDate(r[13], tz, 'yyyy-MM-dd HH:mm:ss') : String(r[13])) : '' };
+}
+function recordToRow_(d, tz) {
+  var id = String(d.id || (Date.now() + '-' + Math.floor(Math.random() * 10000)));
+  var rate = (d.rate === '-' || d.rate === '' || d.rate == null) ? '-' : (isNaN(Number(d.rate)) ? '-' : Number(d.rate));
+  return [id, formatDateCell_(d.date, tz), d.category === '代購項目' ? '代購項目' : '總花費', sanitizeText_(d.note || '旅遊消費'),
+    sanitizeText_(d.payer || ''), d.currency === 'TWD' ? 'TWD' : 'JPY', toNum_(d.ntd), toNum_(d.feeNtd), toNum_(d.jpy), toNum_(d.feeJpy),
+    rate, sanitizeText_(d.payment || 'Cash'), sanitizeText_(d.remark || ''), d.createdAt ? String(d.createdAt) : Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss')];
+}
+function existingIdSet_(ss) {
+  var set = {};
+  [SHEET_MAIN, SHEET_PROXY].forEach(function(n) {
+    var s = ss.getSheetByName(n); if (!s || s.getLastRow() &lt;= 1) return;
+    s.getRange(2, 1, s.getLastRow() - 1, 1).getValues().forEach(function(x) { var id = String(x[0] || '').trim(); if (id) set[id] = true; });
+  });
+  return set;
+}
+function doGet(e) {
+  try {
+    if (e &amp;&amp; e.parameter &amp;&amp; e.parameter.action === 'ping') return jsonOutput_({ ok: true, sheetId: SPREADSHEET_ID });
+    var ss = getSpreadsheet_(), tz = ss.getSpreadsheetTimeZone() || 'Asia/Taipei', list = [];
+    [SHEET_MAIN, SHEET_PROXY].forEach(function(n) {
+      var s = ss.getSheetByName(n); if (!s || s.getLastRow() &lt;= 1) return;
+      s.getRange(2, 1, s.getLastRow() - 1, HEADERS.length).getValues().forEach(function(r, i) { var rec = rowToRecord_(r, n, i + 2, tz); if (rec) list.push(rec); });
+    });
+    list.sort(function(a, b) { return a.date !== b.date ? a.date.localeCompare(b.date) : String(a.id).localeCompare(String(b.id)); });
+    return jsonOutput_({ ok: true, updatedAt: new Date().toISOString(), records: list });
+  } catch (err) { return jsonOutput_({ ok: false, error: String(err) }); }
+}
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    var p = JSON.parse((e &amp;&amp; e.postData &amp;&amp; e.postData.contents) || '{}'), action = p.action || 'add';
+    var ss = getSpreadsheet_(), tz = ss.getSpreadsheetTimeZone() || 'Asia/Taipei';
+    if (action === 'delete') {
+      var needle = String(p.id || '').trim(), del = false;
+      [SHEET_MAIN, SHEET_PROXY].forEach(function(n) {
+        var s = ss.getSheetByName(n); if (!s || s.getLastRow() &lt;= 1) return;
+        var ids = s.getRange(2, 1, s.getLastRow() - 1, 1).getValues();
+        for (var i = ids.length - 1; i &gt;= 0; i--) if (String(ids[i][0] || '').trim() === needle) { s.deleteRow(i + 2); del = true; }
+      });
+      return jsonOutput_({ ok: true, action: 'delete', deleted: del });
+    }
+    if (action === 'batchAdd') {
+      var items = Array.isArray(p.records) ? p.records : [], ex = existingIdSet_(ss), m = [], pr = [], skip = 0;
+      items.forEach(function(it) {
+        var id = String(it.id || '').trim(); if (id &amp;&amp; ex[id]) { skip++; return; }
+        var row = recordToRow_(it, tz); (row[2] === '代購項目' ? pr : m).push(row); ex[row[0]] = true;
+      });
+      if (m.length) { var ms = getOrCreateSheet_(ss, SHEET_MAIN); ms.getRange(ms.getLastRow() + 1, 1, m.length, HEADERS.length).setValues(m); }
+      if (pr.length) { var ps = getOrCreateSheet_(ss, SHEET_PROXY); ps.getRange(ps.getLastRow() + 1, 1, pr.length, HEADERS.length).setValues(pr); }
+      return jsonOutput_({ ok: true, action: 'batchAdd', added: m.length + pr.length, skipped: skip });
+    }
+    var row = recordToRow_(p.record || p, tz), exNow = existingIdSet_(ss);
+    if (exNow[row[0]]) return jsonOutput_({ ok: true, action: 'add', duplicate: true, id: row[0] });
+    getOrCreateSheet_(ss, row[2] === '代購項目' ? SHEET_PROXY : SHEET_MAIN).appendRow(row);
+    return jsonOutput_({ ok: true, action: 'add', duplicate: false, id: row[0] });
+  } catch (err) { return jsonOutput_({ ok: false, error: String(err) }); }
+  finally { try { lock.releaseLock(); } catch (ignore) {} }
 }</div>
-            <button type="button" class="btn-xs" id="btn-copy-gas-code">📋 一鍵複製程式碼</button>
-            <div style="margin-top:6px;">3. 複製產生的「網頁應用程式網址」貼回上方欄位並儲存，之後每新增一筆花費就會自動寫入試算表！</div>
+            <button type="button" class="btn-xs" id="btn-copy-gas-code">📋 一鍵複製完整程式碼</button>
+            <div style="margin-top:6px;">3. 複製部署後產生的「網頁應用程式網址」貼回上方並按「儲存並測試連線」，再點「複製旅伴共用連結」丟進群組，大家點開即自動綁定！</div>
           </div>
         </div>
       </div>
@@ -2348,8 +2440,12 @@
       };
 
       const STORAGE_KEY = "nagoya_hokuriku_2027_app_v3";
+      const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1GkEC29f2woDV9CtBIJY1pDJoDm8RXbsFVn5Nt6ra8Fg/edit";
+      const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxKN-P5g_u70VgSk3DtInxuFoEyxud80gQ220NHZl8JavWx4u-mAZbNH8idcE8-lx9u/exec"; // 部署完成後可填入 https://script.google.com/macros/s/.../exec 讓所有人免設定自動同步
       let deferredInstallPrompt = null;
       let weatherCache = {};
+      let isSyncing = false;
+      let lastSyncAttemptMs = 0;
 
       let appState = {
         currentDay: 1,
@@ -2359,8 +2455,20 @@
         checklist: JSON.parse(JSON.stringify(DEFAULT_CHECKLIST)),
         bookingNotes: "",
         gasUrl: "",
+        payerName: "",
+        pendingDeletes: [],
+        lastSyncTime: "",
         summaryCollapsed: false
       };
+
+      function isValidGasUrl(url) {
+        return typeof url === "string" && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_\-]+\/exec(\?.*)?$/.test(url.trim());
+      }
+
+      function getActiveGasUrl() {
+        const candidate = (appState.gasUrl || DEFAULT_GAS_URL || "").trim();
+        return candidate.startsWith("https://") ? candidate : "";
+      }
 
       function loadState() {
         try {
@@ -2371,8 +2479,15 @@
               ...appState,
               ...parsed,
               expenses: { 1: [], 2: [], 3: [], 4: [], 5: [], ...(parsed.expenses || {}) },
+              pendingDeletes: Array.isArray(parsed.pendingDeletes) ? parsed.pendingDeletes : [],
               checklist: parsed.checklist && parsed.checklist.todo ? parsed.checklist : JSON.parse(JSON.stringify(DEFAULT_CHECKLIST))
             };
+          }
+          const params = new URLSearchParams(window.location.search);
+          const sharedGas = (params.get("gas") || "").trim();
+          if (isValidGasUrl(sharedGas) && sharedGas !== appState.gasUrl) {
+            appState.gasUrl = sharedGas;
+            saveState();
           }
         } catch (e) {}
       }
@@ -2622,37 +2737,305 @@
 
         document.getElementById("expense-day-title").textContent = `${data.dayLabel}（${data.dateStr.slice(5)}）`;
         document.getElementById("jpy-rate-input").value = appState.jpyRate;
+        const payerInp = document.getElementById("exp-payer");
+        if (payerInp && !payerInp.value && appState.payerName) {
+          payerInp.value = appState.payerName;
+        }
         updateSyncBadge();
         renderDailyExpenses();
       }
 
-      function updateSyncBadge() {
+      function setRefSyncMsg(text, isError) {
+        const msgEl = document.getElementById("gas-sync-msg");
+        if (!msgEl) return;
+        msgEl.textContent = text || "";
+        msgEl.style.color = isError ? "var(--mentaiko-red)" : "var(--pine-green)";
+      }
+
+      function formatNowHHMM() {
+        const d = new Date();
+        return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      }
+
+      function formatNowDateTime() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function countPendingChanges() {
+        let pendingAdds = 0;
+        [1, 2, 3, 4, 5].forEach(d => {
+          (appState.expenses[d] || []).forEach(item => {
+            if (item.pendingSync) pendingAdds++;
+          });
+        });
+        return pendingAdds + (appState.pendingDeletes || []).length;
+      }
+
+      function getAllLocalExpenses() {
+        const all = [];
+        [1, 2, 3, 4, 5].forEach(d => {
+          (appState.expenses[d] || []).forEach(item => {
+            all.push({ ...item, date: item.date || ITINERARY_DATA[d].dateIso });
+          });
+        });
+        return all;
+      }
+
+      function dateToDayNum(dateStr) {
+        const s = String(dateStr || "").trim().slice(0, 10);
+        for (let d = 1; d <= 5; d++) {
+          if (ITINERARY_DATA[d].dateIso === s) return d;
+        }
+        if (s && s < ITINERARY_DATA[1].dateIso) return 1;
+        if (s && s > ITINERARY_DATA[5].dateIso) return 5;
+        return 1;
+      }
+
+      function refreshBudgetViews() {
+        renderDailyExpenses();
+        const refSec = document.getElementById("sec-reference");
+        if (refSec && refSec.classList.contains("active")) {
+          renderReferenceTotals();
+        }
+      }
+
+      function updateSyncBadge(overrideText, overrideClass) {
         const badge = document.getElementById("sync-status-badge");
-        if (appState.gasUrl && appState.gasUrl.startsWith("https://")) {
-          badge.textContent = "☁️ 已連線 Google 試算表";
-          badge.className = "badge badge-green";
-        } else {
-          badge.textContent = "📱 手機本機自動儲存";
-          badge.className = "badge badge-aqua";
+        const syncBtn = document.getElementById("btn-sync-now");
+        const refBadge = document.getElementById("ref-sync-status");
+        const url = getActiveGasUrl();
+        const pendingCount = countPendingChanges();
+
+        if (syncBtn) syncBtn.style.display = url ? "inline-flex" : "none";
+
+        let text = "📱 手機本機自動儲存";
+        let cls = "badge badge-aqua";
+        let refText = "尚未連線";
+        let refCls = "badge badge-aqua";
+
+        if (overrideText) {
+          text = overrideText;
+          cls = overrideClass || "badge badge-aqua";
+          refText = overrideText;
+          refCls = overrideClass || "badge badge-aqua";
+        } else if (url) {
+          if (pendingCount > 0) {
+            text = `⏳ ${pendingCount} 筆待同步`;
+            cls = "badge badge-yellow";
+            refText = `已連線・${pendingCount} 筆待同步`;
+            refCls = "badge badge-yellow";
+          } else if (appState.lastSyncTime) {
+            text = `☁️ 已同步 ${appState.lastSyncTime}`;
+            cls = "badge badge-green";
+            refText = `已連線（${appState.lastSyncTime}）`;
+            refCls = "badge badge-green";
+          } else {
+            text = "☁️ 已連線 Google 試算表";
+            cls = "badge badge-green";
+            refText = "已連線";
+            refCls = "badge badge-green";
+          }
+        }
+
+        if (badge) {
+          badge.textContent = text;
+          badge.className = cls;
+        }
+        if (refBadge) {
+          refBadge.textContent = refText;
+          refBadge.className = refCls;
+        }
+      }
+
+      async function postGasAction(payload) {
+        const url = getActiveGasUrl();
+        if (!url) throw new Error("尚未設定同步網址");
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (!json || json.ok === false) {
+          throw new Error((json && json.error) || "試算表回應異常");
+        }
+        return json;
+      }
+
+      async function flushPendingSync() {
+        const url = getActiveGasUrl();
+        if (!url) return;
+
+        // 先送出待刪除項目
+        const deletes = [...(appState.pendingDeletes || [])];
+        const remainingDeletes = [];
+        for (const delId of deletes) {
+          try {
+            await postGasAction({ action: "delete", id: String(delId) });
+          } catch (e) {
+            remainingDeletes.push(delId);
+          }
+        }
+        appState.pendingDeletes = remainingDeletes;
+
+        // 再批次送出待同步新增項目
+        const pendingAdds = getAllLocalExpenses().filter(item => item.pendingSync);
+        if (pendingAdds.length > 0) {
+          await postGasAction({ action: "batchAdd", records: pendingAdds });
+          [1, 2, 3, 4, 5].forEach(d => {
+            appState.expenses[d] = (appState.expenses[d] || []).map(item =>
+              item.pendingSync ? { ...item, pendingSync: false } : item
+            );
+          });
+        }
+        saveState();
+      }
+
+      async function syncFromGoogleSheet(options) {
+        const opts = options || {};
+        const url = getActiveGasUrl();
+        if (!url) {
+          if (opts.showMsg) setRefSyncMsg("請先貼上 Google Apps Script 部署網址。", true);
+          updateSyncBadge();
+          return false;
+        }
+        if (isSyncing) return false;
+        isSyncing = true;
+        lastSyncAttemptMs = Date.now();
+        updateSyncBadge("🔄 同步試算表中...", "badge badge-yellow");
+        if (opts.showMsg) setRefSyncMsg("正在與 Google 試算表雙向同步...", false);
+
+        try {
+          // 先補傳離線時的變更
+          await flushPendingSync();
+
+          const sep = url.includes("?") ? "&" : "?";
+          const res = await fetch(`${url}${sep}t=${Date.now()}`, { method: "GET" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          if (!json || json.ok === false || !Array.isArray(json.records)) {
+            throw new Error((json && json.error) || "回傳格式不正確（請確認 Code.gs 已部署最新版本）");
+          }
+
+          const deleteSet = new Set((appState.pendingDeletes || []).map(String));
+          const merged = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+          const cloudIds = new Set();
+
+          json.records.forEach(rec => {
+            const rid = String(rec.id || "");
+            if (rid && deleteSet.has(rid)) return;
+            if (rid) cloudIds.add(rid);
+            const dayNum = dateToDayNum(rec.date);
+            merged[dayNum].push({
+              ...rec,
+              id: rid || `sheet-${dayNum}-${merged[dayNum].length}`,
+              pendingSync: false
+            });
+          });
+
+          // 保留尚未成功上傳的本機 pendingSync 記錄，避免離線輸入遺失
+          [1, 2, 3, 4, 5].forEach(d => {
+            (appState.expenses[d] || []).forEach(localItem => {
+              const lid = String(localItem.id || "");
+              if (localItem.pendingSync && !cloudIds.has(lid) && !deleteSet.has(lid)) {
+                merged[d].push(localItem);
+              }
+            });
+          });
+
+          appState.expenses = merged;
+          appState.lastSyncTime = formatNowHHMM();
+          saveState();
+          refreshBudgetViews();
+          updateSyncBadge();
+          if (opts.showMsg) {
+            setRefSyncMsg(`✓ 同步完成！共讀取 ${json.records.length} 筆雲端記帳（${appState.lastSyncTime}）`, false);
+          }
+          return true;
+        } catch (err) {
+          console.warn("Google Sheet sync failed:", err);
+          updateSyncBadge("⚠️ 同步失敗・顯示本機快取", "badge badge-yellow");
+          if (opts.showMsg) {
+            setRefSyncMsg(`⚠️ 無法連線：${err.message}。請確認部署權限設為「所有人」且網址以 /exec 結尾。`, true);
+          }
+          return false;
+        } finally {
+          isSyncing = false;
         }
       }
 
       async function syncToGoogleSheet(record) {
-        if (!appState.gasUrl || !appState.gasUrl.startsWith("https://")) return;
-        const badge = document.getElementById("sync-status-badge");
-        badge.textContent = "☁️ 同步試算表中...";
+        const url = getActiveGasUrl();
+        if (!url) return;
+        updateSyncBadge("☁️ 寫入試算表中...", "badge badge-yellow");
         try {
-          await fetch(appState.gasUrl, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify(record)
+          await postGasAction({ action: "add", record });
+          [1, 2, 3, 4, 5].forEach(d => {
+            appState.expenses[d] = (appState.expenses[d] || []).map(item =>
+              String(item.id) === String(record.id) ? { ...item, pendingSync: false } : item
+            );
           });
-          badge.textContent = "☁️ 已同步至 Google 試算表";
-          badge.className = "badge badge-green";
+          appState.lastSyncTime = formatNowHHMM();
+          saveState();
+          refreshBudgetViews();
+          updateSyncBadge();
         } catch (e) {
-          badge.textContent = "⚠️ 離線暫存本機";
-          badge.className = "badge badge-yellow";
+          console.warn("Google Sheet add failed:", e);
+          [1, 2, 3, 4, 5].forEach(d => {
+            appState.expenses[d] = (appState.expenses[d] || []).map(item =>
+              String(item.id) === String(record.id) ? { ...item, pendingSync: true } : item
+            );
+          });
+          saveState();
+          refreshBudgetViews();
+          updateSyncBadge("⚠️ 暫存本機・待恢復連線同步", "badge badge-yellow");
+        }
+      }
+
+      async function deleteExpenseFromSheet(id, wasPendingOnly) {
+        const url = getActiveGasUrl();
+        if (!url || wasPendingOnly) return;
+        updateSyncBadge("☁️ 從試算表刪除中...", "badge badge-yellow");
+        try {
+          await postGasAction({ action: "delete", id: String(id) });
+          appState.lastSyncTime = formatNowHHMM();
+          saveState();
+          updateSyncBadge();
+        } catch (e) {
+          console.warn("Google Sheet delete failed:", e);
+          if (!appState.pendingDeletes.includes(String(id))) {
+            appState.pendingDeletes.push(String(id));
+          }
+          saveState();
+          updateSyncBadge("⚠️ 刪除待同步", "badge badge-yellow");
+        }
+      }
+
+      async function uploadLocalExpensesToSheet() {
+        const url = getActiveGasUrl();
+        if (!url) {
+          setRefSyncMsg("請先貼上並儲存 Apps Script 同步網址。", true);
+          return;
+        }
+        const localAll = getAllLocalExpenses();
+        if (localAll.length === 0) {
+          setRefSyncMsg("目前本機沒有需要上傳的記帳資料。", false);
+          return;
+        }
+        setRefSyncMsg(`正在上傳 ${localAll.length} 筆本機記帳（自動略過重複 ID）...`, false);
+        try {
+          const res = await postGasAction({ action: "batchAdd", records: localAll });
+          [1, 2, 3, 4, 5].forEach(d => {
+            appState.expenses[d] = (appState.expenses[d] || []).map(item => ({ ...item, pendingSync: false }));
+          });
+          saveState();
+          await syncFromGoogleSheet({ showMsg: false });
+          setRefSyncMsg(`✓ 上傳完成！新增 ${res.added || 0} 筆、略過重複 ${res.skipped || 0} 筆。`, false);
+        } catch (err) {
+          setRefSyncMsg(`⚠️ 上傳失敗：${err.message}`, true);
         }
       }
 
@@ -2662,6 +3045,7 @@
         const payEl = document.getElementById("exp-payment");
         const curEl = document.getElementById("exp-currency");
         const amtEl = document.getElementById("exp-amount");
+        const payerEl = document.getElementById("exp-payer");
         const remEl = document.getElementById("exp-remark");
         const feeEl = document.getElementById("exp-fee-check");
 
@@ -2687,11 +3071,15 @@
           feeNtd = hasFee ? Math.round(ntd * 0.015) : 0;
         }
 
+        const payer = payerEl ? payerEl.value.trim() : "";
+        if (payer) appState.payerName = payer;
+
         const dayInfo = ITINERARY_DATA[appState.currentDay];
         const record = {
-          id: Date.now(),
+          id: `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           date: dayInfo.dateIso,
           note,
+          payer,
           category: catEl.value,
           payment: payEl.value,
           currency,
@@ -2700,7 +3088,9 @@
           ntd,
           feeNtd,
           rate: currency === "JPY" ? rate : "-",
-          remark: remEl.value.trim()
+          remark: remEl.value.trim(),
+          createdAt: formatNowDateTime(),
+          pendingSync: !!getActiveGasUrl()
         };
 
         const dayList = appState.expenses[appState.currentDay] || [];
@@ -2711,7 +3101,7 @@
         amtEl.value = "";
         remEl.value = "";
         saveState();
-        renderDailyExpenses();
+        refreshBudgetViews();
         syncToGoogleSheet(record);
       }
 
@@ -2737,6 +3127,14 @@
               ? `<span class="badge badge-pink" style="font-size:0.75rem;">代購</span>`
               : `<span class="badge badge-yellow" style="font-size:0.75rem;">總花費</span>`;
 
+            const pendingBadge = item.pendingSync
+              ? `<span class="badge badge-yellow" style="font-size:0.72rem;">待同步</span>`
+              : "";
+
+            const payerBadge = item.payer
+              ? `<span class="badge badge-aqua" style="font-size:0.72rem;">👤 ${escapeHtml(item.payer)}</span>`
+              : "";
+
             const amountText = item.currency === "JPY"
               ? `¥${itemJpyTotal.toLocaleString()}（約 NT$${itemNtdTotal.toLocaleString()}）`
               : `NT$${itemNtdTotal.toLocaleString()}（台幣直付）`;
@@ -2747,14 +3145,16 @@
               <div style="flex:1; min-width:0;">
                 <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
                   ${catBadge}
+                  ${payerBadge}
                   <strong>${escapeHtml(item.note)}</strong>
+                  ${pendingBadge}
                 </div>
                 <div style="font-size:0.86rem; color:var(--pine-green); margin-top:2px;">
                   ${amountText}｜${escapeHtml(item.payment || "Cash")}
                   ${item.remark ? `｜${escapeHtml(item.remark)}` : ""}
                 </div>
               </div>
-              <button type="button" class="btn-del" data-del-exp="${item.id}">刪除</button>
+              <button type="button" class="btn-del" data-del-exp="${escapeHtml(item.id)}">刪除</button>
             `;
             listEl.appendChild(li);
           });
@@ -2764,20 +3164,24 @@
       }
 
       function exportExpensesCsv() {
-        const rows = [["日期", "分類", "項目", "費用(NTD)", "手續費(NTD)", "費用(JPY)", "手續費(JPY)", "匯率", "結帳", "備註"]];
+        const rows = [["ID", "日期", "分類", "項目", "付款人", "幣別", "費用(NTD)", "手續費(NTD)", "費用(JPY)", "手續費(JPY)", "匯率", "結帳方式", "備註", "記錄時間"]];
         [1, 2, 3, 4, 5].forEach(d => {
           (appState.expenses[d] || []).forEach(item => {
             rows.push([
+              item.id || "",
               item.date || ITINERARY_DATA[d].dateIso,
               item.category || "總花費",
               item.note,
+              item.payer || "",
+              item.currency || "JPY",
               item.ntd || 0,
               item.feeNtd || 0,
               item.jpy || 0,
               item.feeJpy || 0,
               item.rate || "-",
               item.payment || "Cash",
-              item.remark || ""
+              item.remark || "",
+              item.createdAt || ""
             ]);
           });
         });
@@ -2828,11 +3232,9 @@
         document.getElementById("cl-progress-bar").style.width = `${pct}%`;
       }
 
-      function renderReference() {
-        document.getElementById("gas-webhook-url").value = appState.gasUrl || "";
-        document.getElementById("personal-booking-notes").value = appState.bookingNotes || "";
-
+      function renderReferenceTotals() {
         const breakdownEl = document.getElementById("total-budget-breakdown");
+        if (!breakdownEl) return;
         breakdownEl.innerHTML = "";
         let grandJpy = 0;
         let grandNtd = 0;
@@ -2855,6 +3257,13 @@
 
         document.getElementById("grand-total-jpy").textContent = `¥${grandJpy.toLocaleString()}`;
         document.getElementById("grand-total-twd").textContent = `約 NT$${grandNtd.toLocaleString()}`;
+      }
+
+      function renderReference() {
+        document.getElementById("gas-webhook-url").value = appState.gasUrl || DEFAULT_GAS_URL || "";
+        document.getElementById("personal-booking-notes").value = appState.bookingNotes || "";
+        updateSyncBadge();
+        renderReferenceTotals();
 
         const hotelContainer = document.getElementById("hotel-reference-list");
         hotelContainer.innerHTML = "";
@@ -3045,10 +3454,14 @@
         document.getElementById("daily-expense-list").addEventListener("click", function (e) {
           const delBtn = e.target.closest("[data-del-exp]");
           if (delBtn) {
-            const id = Number(delBtn.dataset.delExp);
-            appState.expenses[appState.currentDay] = (appState.expenses[appState.currentDay] || []).filter(x => x.id !== id);
+            const id = String(delBtn.dataset.delExp);
+            const dayList = appState.expenses[appState.currentDay] || [];
+            const target = dayList.find(x => String(x.id) === id);
+            const wasPendingOnly = !!(target && target.pendingSync);
+            appState.expenses[appState.currentDay] = dayList.filter(x => String(x.id) !== id);
             saveState();
-            renderDailyExpenses();
+            refreshBudgetViews();
+            deleteExpenseFromSheet(id, wasPendingOnly);
           }
         });
 
@@ -3099,13 +3512,52 @@
 
         document.getElementById("btn-export-csv").addEventListener("click", exportExpensesCsv);
 
-        document.getElementById("btn-save-gas").addEventListener("click", function () {
+        document.getElementById("btn-sync-now").addEventListener("click", function () {
+          syncFromGoogleSheet({ showMsg: false });
+        });
+
+        document.getElementById("btn-ref-sync-now").addEventListener("click", function () {
+          syncFromGoogleSheet({ showMsg: true });
+        });
+
+        document.getElementById("btn-upload-local").addEventListener("click", uploadLocalExpensesToSheet);
+
+        document.getElementById("btn-copy-share-link").addEventListener("click", async function () {
+          const url = getActiveGasUrl();
+          if (!url) {
+            setRefSyncMsg("請先貼上並儲存 Apps Script 同步網址，再複製旅伴共用連結。", true);
+            return;
+          }
+          const shareUrl = `${window.location.origin}${window.location.pathname}?gas=${encodeURIComponent(url)}`;
+          try {
+            if (navigator.clipboard) {
+              await navigator.clipboard.writeText(shareUrl);
+            }
+            setRefSyncMsg("✓ 已複製旅伴共用連結！傳到群組，大家點開即自動綁定試算表。", false);
+            this.textContent = "✓ 已複製共用連結";
+            setTimeout(() => { this.textContent = "🔗 複製旅伴共用連結"; }, 2000);
+          } catch (e) {
+            prompt("請複製以下連結分享給旅伴：", shareUrl);
+          }
+        });
+
+        document.getElementById("btn-save-gas").addEventListener("click", async function () {
           const urlVal = document.getElementById("gas-webhook-url").value.trim();
+          if (urlVal && !urlVal.startsWith("https://")) {
+            setRefSyncMsg("請輸入以 https:// 開頭的 Apps Script 網頁應用程式網址。", true);
+            return;
+          }
           appState.gasUrl = urlVal;
           saveState();
           updateSyncBadge();
-          this.textContent = "✓ 已儲存設定";
-          setTimeout(() => { this.textContent = "儲存同步網址"; }, 1800);
+          if (!urlVal) {
+            setRefSyncMsg("已清除自訂同步網址（改回本機儲存模式）。", false);
+            return;
+          }
+          this.textContent = "連線測試中...";
+          const ok = await syncFromGoogleSheet({ showMsg: true });
+          this.textContent = ok ? "✓ 已連線成功" : "儲存並測試連線";
+          setTimeout(() => { this.textContent = "儲存並測試連線"; }, 2000);
         });
 
         document.getElementById("btn-toggle-gas-guide").addEventListener("click", function () {
@@ -3117,8 +3569,8 @@
           const codeText = document.getElementById("gas-sample-code").textContent;
           if (navigator.clipboard) {
             navigator.clipboard.writeText(codeText);
-            this.textContent = "✓ 已複製程式碼";
-            setTimeout(() => { this.textContent = "📋 一鍵複製程式碼"; }, 1800);
+            this.textContent = "✓ 已複製完整程式碼";
+            setTimeout(() => { this.textContent = "📋 一鍵複製完整程式碼"; }, 1800);
           }
         });
 
@@ -3127,9 +3579,18 @@
           saveState();
         });
 
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "visible" && getActiveGasUrl() && Date.now() - lastSyncAttemptMs > 15000) {
+            syncFromGoogleSheet({ showMsg: false });
+          }
+        });
+
         updateCountdown();
         setInterval(updateCountdown, 1000);
         renderDay(appState.currentDay);
+        if (getActiveGasUrl()) {
+          syncFromGoogleSheet({ showMsg: false });
+        }
       });
     })();
   </script>
