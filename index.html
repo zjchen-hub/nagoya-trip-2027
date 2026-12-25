@@ -2,17 +2,16 @@
  * 2027 名古屋・北陸 5 日旅遊手帳 — Google 試算表雙向同步後端 (Google Apps Script)
  *
  * 綁定試算表：2027 名古屋北陸旅遊記帳表
+ * Spreadsheet ID: 1GkEC29f2woDV9CtBIJY1pDJoDm8RXbsFVn5Nt6ra8Fg
  *
- * 首次部署步驟：
+ * 部署步驟：
  * 1. 開啟試算表 → 上方選單「擴充功能」→「Apps Script」
  * 2. 將編輯器預設程式碼全部刪除，貼上本檔全部內容並按儲存（Ctrl+S / Cmd+S）
  * 3. 右上角「部署」→「新增部署」→ 選取類型「網頁應用程式」
  *    - 執行身分：我（您的 Google 帳號）
  *    - 誰可以存取：所有人
  * 4. 點選「部署」並完成授權，複製產生的「網頁應用程式網址」（https://script.google.com/macros/s/.../exec）
- *
- * 更新既有部署（網址不變）：
- * - 貼上新版程式碼並儲存 → 右上角「部署」→「管理部署作業」→ 點選鉛筆「編輯」→ 版本選「新版本」→「部署」
+ * 5. 將網址貼回旅遊手帳網頁（或提供給開發者寫入預設網址），所有旅伴即可即時共用同一份帳本！
  */
 
 var SPREADSHEET_ID = '1GkEC29f2woDV9CtBIJY1pDJoDm8RXbsFVn5Nt6ra8Fg';
@@ -23,9 +22,6 @@ var HEADERS = [
   '費用(NTD)', '手續費(NTD)', '費用(JPY)', '手續費(JPY)',
   '匯率', '結帳方式', '備註', '記錄時間'
 ];
-
-// 選填：簡易通行碼保護（留空代表不驗證，與現有前端完全相容；若設定字串，GET 需帶 ?token=...，POST JSON 需帶 "token": "..."）
-var API_TOKEN = '';
 
 function getSpreadsheet_() {
   return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
@@ -48,20 +44,13 @@ function jsonOutput_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function isAuthorized_(e, payload) {
-  if (!API_TOKEN) return true;
-  var qToken = (e && e.parameter && e.parameter.token) ? String(e.parameter.token) : '';
-  var bToken = (payload && payload.token) ? String(payload.token) : '';
-  return qToken === API_TOKEN || bToken === API_TOKEN;
-}
-
 function formatDateCell_(val, tz) {
   if (!val) return '';
   if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {
     return Utilities.formatDate(val, tz, 'yyyy-MM-dd');
   }
   var s = String(val).trim();
-  // 將 2027/1/25 或 2027/01/25 統一轉為 2027-01-25
+  // Normalize 2027/1/25 or 2027/01/25 -> 2027-01-25
   var m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
   if (m) {
     return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
@@ -71,67 +60,15 @@ function formatDateCell_(val, tz) {
 
 function sanitizeText_(val) {
   var s = val === null || val === undefined ? '' : String(val).trim();
-  if (/^[=+\-@\t\r]/.test(s)) {
+  if (/^[=+\-@]/.test(s)) {
     return "'" + s;
   }
   return s;
 }
 
 function toNum_(val) {
-  if (val === null || val === undefined) return 0;
-  if (typeof val === 'number') return isFinite(val) ? val : 0;
-  var s = String(val).replace(/,/g, '').trim();
-  if (s === '') return 0;
-  var n = Number(s);
-  return isFinite(n) ? n : 0;
-}
-
-function normalizeCategory_(val, sheetName) {
-  var s = String(val || '').trim();
-  if (s === '代購項目' || s === '代購') return '代購項目';
-  if (s === '總花費') return '總花費';
-  return sheetName === SHEET_PROXY ? '代購項目' : '總花費';
-}
-
-function normalizeCurrency_(val, jpy) {
-  var s = String(val || '').trim().toUpperCase();
-  if (s === 'TWD' || s === 'NTD') return 'TWD';
-  if (s === 'JPY') return 'JPY';
-  return toNum_(jpy) > 0 ? 'JPY' : 'TWD';
-}
-
-function normalizeRate_(val) {
-  if (val === null || val === undefined) return '-';
-  var s = String(val).trim();
-  if (s === '' || s === '-') return '-';
-  var n = Number(s.replace(/,/g, ''));
-  return isFinite(n) ? n : '-';
-}
-
-function buildRecord_(data, tz, fallbackId) {
-  var rawId = (data.id !== undefined && data.id !== null) ? String(data.id).trim() : '';
-  var id = rawId || fallbackId || (Date.now() + '-' + Math.floor(Math.random() * 10000));
-  var jpy = toNum_(data.jpy);
-  var nowStr = data.createdAt
-    ? String(data.createdAt).trim()
-    : Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
-
-  return {
-    id: id,
-    date: formatDateCell_(data.date, tz),
-    category: normalizeCategory_(data.category),
-    note: String(data.note === undefined || data.note === null ? '' : data.note).trim() || '旅遊消費',
-    payer: String(data.payer || '').trim(),
-    currency: normalizeCurrency_(data.currency, jpy),
-    ntd: toNum_(data.ntd),
-    feeNtd: toNum_(data.feeNtd),
-    jpy: jpy,
-    feeJpy: toNum_(data.feeJpy),
-    rate: normalizeRate_(data.rate),
-    payment: String(data.payment || '').trim() || 'Cash',
-    remark: String(data.remark || '').trim(),
-    createdAt: nowStr
-  };
+  var n = Number(val);
+  return isNaN(n) ? 0 : n;
 }
 
 function rowToRecord_(row, sheetName, rowIndex, tz) {
@@ -143,77 +80,62 @@ function rowToRecord_(row, sheetName, rowIndex, tz) {
     return null;
   }
 
+  var category = String(row[2] || (sheetName === SHEET_PROXY ? '代購項目' : '總花費')).trim();
+  var currency = String(row[5] || (jpy > 0 ? 'JPY' : 'TWD')).trim();
+  var rateVal = row[10];
+  var rate = (rateVal === '' || rateVal === null || rateVal === undefined || rateVal === '-') ? '-' : (isNaN(Number(rateVal)) ? String(rateVal) : Number(rateVal));
+
   var createdAt = '';
   if (row[13]) {
     if (Object.prototype.toString.call(row[13]) === '[object Date]' && !isNaN(row[13].getTime())) {
       createdAt = Utilities.formatDate(row[13], tz, 'yyyy-MM-dd HH:mm:ss');
     } else {
-      createdAt = String(row[13]).trim();
+      createdAt = String(row[13]);
     }
   }
 
   return {
     id: rawId || ('sheet-' + sheetName + '-' + rowIndex),
     date: formatDateCell_(row[1], tz),
-    category: normalizeCategory_(row[2], sheetName),
+    category: category,
     note: note || '旅遊消費',
     payer: String(row[4] || '').trim(),
-    currency: normalizeCurrency_(row[5], jpy),
+    currency: currency === 'TWD' ? 'TWD' : 'JPY',
     ntd: ntd,
     feeNtd: toNum_(row[7]),
     jpy: jpy,
     feeJpy: toNum_(row[9]),
-    rate: normalizeRate_(row[10]),
-    payment: String(row[11] || '').trim() || 'Cash',
+    rate: rate,
+    payment: String(row[11] || 'Cash').trim(),
     remark: String(row[12] || '').trim(),
     createdAt: createdAt
   };
 }
 
-function recordToRow_(rec) {
+function recordToRow_(data, tz) {
+  var id = String(data.id || (Date.now() + '-' + Math.floor(Math.random() * 10000)));
+  var category = data.category === '代購項目' ? '代購項目' : '總花費';
+  var currency = data.currency === 'TWD' ? 'TWD' : 'JPY';
+  var nowStr = data.createdAt ? String(data.createdAt) : Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
+  var rateVal = (data.rate === '-' || data.rate === '' || data.rate === null || data.rate === undefined) ? '-' : Number(data.rate);
+  if (rateVal !== '-' && isNaN(rateVal)) rateVal = '-';
+
   return [
-    sanitizeText_(rec.id),
-    rec.date,
-    rec.category,
-    sanitizeText_(rec.note),
-    sanitizeText_(rec.payer),
-    rec.currency,
-    rec.ntd,
-    rec.feeNtd,
-    rec.jpy,
-    rec.feeJpy,
-    rec.rate,
-    sanitizeText_(rec.payment),
-    sanitizeText_(rec.remark),
-    sanitizeText_(rec.createdAt)
+    id,
+    formatDateCell_(data.date, tz),
+    category,
+    sanitizeText_(data.note || '旅遊消費'),
+    sanitizeText_(data.payer || ''),
+    currency,
+    toNum_(data.ntd),
+    toNum_(data.feeNtd),
+    toNum_(data.jpy),
+    toNum_(data.feeJpy),
+    rateVal,
+    sanitizeText_(data.payment || 'Cash'),
+    sanitizeText_(data.remark || ''),
+    nowStr
   ];
-}
-
-function mergeRecord_(existingRec, patch) {
-  function pick_(key, fallback) {
-    return Object.prototype.hasOwnProperty.call(patch, key) && patch[key] !== undefined
-      ? patch[key]
-      : fallback;
-  }
-
-  return {
-    id: existingRec.id,
-    date: pick_('date', existingRec.date),
-    category: pick_('category', existingRec.category),
-    note: pick_('note', existingRec.note),
-    payer: pick_('payer', existingRec.payer),
-    currency: pick_('currency', existingRec.currency),
-    ntd: pick_('ntd', existingRec.ntd),
-    feeNtd: pick_('feeNtd', existingRec.feeNtd),
-    jpy: pick_('jpy', existingRec.jpy),
-    feeJpy: pick_('feeJpy', existingRec.feeJpy),
-    rate: pick_('rate', existingRec.rate),
-    payment: pick_('payment', existingRec.payment),
-    remark: pick_('remark', existingRec.remark),
-    createdAt: (Object.prototype.hasOwnProperty.call(patch, 'createdAt') && patch.createdAt)
-      ? patch.createdAt
-      : existingRec.createdAt
-  };
 }
 
 function readAllRecords_(ss) {
@@ -257,33 +179,6 @@ function existingIdSet_(ss) {
   return set;
 }
 
-function findRecordById_(ss, targetId) {
-  var needle = String(targetId || '').trim();
-  if (!needle) return null;
-
-  var sheetNames = [SHEET_MAIN, SHEET_PROXY];
-  for (var s = 0; s < sheetNames.length; s++) {
-    var name = sheetNames[s];
-    var sheet = ss.getSheetByName(name);
-    if (!sheet) continue;
-    var lastRow = sheet.getLastRow();
-    if (lastRow <= 1) continue;
-
-    var values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
-    for (var i = 0; i < values.length; i++) {
-      if (String(values[i][0] || '').trim() === needle) {
-        return {
-          sheetName: name,
-          sheet: sheet,
-          rowIndex: i + 2,
-          row: values[i]
-        };
-      }
-    }
-  }
-  return null;
-}
-
 function deleteById_(ss, targetId) {
   var needle = String(targetId || '').trim();
   if (!needle) return false;
@@ -306,22 +201,12 @@ function deleteById_(ss, targetId) {
   return deleted;
 }
 
-function appendRecord_(ss, rec) {
-  var targetSheetName = rec.category === '代購項目' ? SHEET_PROXY : SHEET_MAIN;
-  var targetSheet = getOrCreateSheet_(ss, targetSheetName);
-  targetSheet.getRange(targetSheet.getLastRow() + 1, 1, 1, HEADERS.length).setValues([recordToRow_(rec)]);
-  return targetSheetName;
-}
-
 /**
  * GET: 讀取所有記帳資料
  * 支援：?action=ping（測試連線）或無參數（回傳全部記錄）
  */
 function doGet(e) {
   try {
-    if (!isAuthorized_(e, null)) {
-      return jsonOutput_({ ok: false, error: 'Unauthorized' });
-    }
     var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : 'list';
     if (action === 'ping') {
       return jsonOutput_({ ok: true, message: 'Google Sheet Sync Ready', sheetId: SPREADSHEET_ID });
@@ -331,7 +216,6 @@ function doGet(e) {
     return jsonOutput_({
       ok: true,
       updatedAt: new Date().toISOString(),
-      count: records.length,
       records: records
     });
   } catch (err) {
@@ -340,10 +224,8 @@ function doGet(e) {
 }
 
 /**
- * POST: 新增、修改、刪除或批次匯入記帳資料
- * payload.action: 'add' (預設) | 'update' | 'delete' | 'batchAdd'
- * - update 支援完整覆寫或局部欄位更新，並支援跨分頁搬移（總花費 ↔ 代購項目）
- * - update 可搭配 upsert: true，找不到該 ID 時自動改為新增
+ * POST: 新增、刪除或批次匯入記帳資料
+ * payload.action: 'add' (預設) | 'delete' | 'batchAdd'
  */
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -351,81 +233,13 @@ function doPost(e) {
     lock.waitLock(10000);
     var raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
     var payload = JSON.parse(raw);
-
-    if (!isAuthorized_(e, payload)) {
-      return jsonOutput_({ ok: false, error: 'Unauthorized' });
-    }
-
     var action = payload.action || 'add';
     var ss = getSpreadsheet_();
     var tz = ss.getSpreadsheetTimeZone() || 'Asia/Taipei';
 
     if (action === 'delete') {
-      var delId = String(payload.id || '').trim();
-      if (!delId) {
-        return jsonOutput_({ ok: false, action: 'delete', deleted: false, error: '缺少 id 參數' });
-      }
-      var deleted = deleteById_(ss, delId);
-      return jsonOutput_({ ok: true, action: 'delete', id: delId, deleted: deleted });
-    }
-
-    if (action === 'update') {
-      var patch = (payload.record && typeof payload.record === 'object') ? payload.record : payload;
-      var targetId = String(patch.id || payload.id || '').trim();
-      if (!targetId) {
-        return jsonOutput_({ ok: false, action: 'update', updated: false, error: '缺少 id 參數' });
-      }
-
-      var found = findRecordById_(ss, targetId);
-      if (!found) {
-        if (payload.upsert === true) {
-          var newRec = buildRecord_(patch, tz, targetId);
-          var insertedSheet = appendRecord_(ss, newRec);
-          return jsonOutput_({
-            ok: true,
-            action: 'update',
-            updated: false,
-            upserted: true,
-            moved: false,
-            sheet: insertedSheet,
-            id: targetId,
-            record: newRec
-          });
-        }
-        return jsonOutput_({
-          ok: false,
-          action: 'update',
-          updated: false,
-          id: targetId,
-          error: '找不到該筆記錄（可能已被刪除）'
-        });
-      }
-
-      var existingRec = rowToRecord_(found.row, found.sheetName, found.rowIndex, tz);
-      var merged = mergeRecord_(existingRec, patch);
-      var normalized = buildRecord_(merged, tz, existingRec.id);
-      var newRow = recordToRow_(normalized);
-      var targetSheetName = normalized.category === '代購項目' ? SHEET_PROXY : SHEET_MAIN;
-      var moved = (targetSheetName !== found.sheetName);
-
-      if (moved) {
-        // 先寫入目標分頁再刪除原分頁列，避免寫入失敗導致資料遺失
-        var targetSheet = getOrCreateSheet_(ss, targetSheetName);
-        targetSheet.getRange(targetSheet.getLastRow() + 1, 1, 1, HEADERS.length).setValues([newRow]);
-        found.sheet.deleteRow(found.rowIndex);
-      } else {
-        found.sheet.getRange(found.rowIndex, 1, 1, HEADERS.length).setValues([newRow]);
-      }
-
-      return jsonOutput_({
-        ok: true,
-        action: 'update',
-        updated: true,
-        moved: moved,
-        sheet: targetSheetName,
-        id: targetId,
-        record: normalized
-      });
+      var deleted = deleteById_(ss, payload.id);
+      return jsonOutput_({ ok: true, action: 'delete', id: String(payload.id || ''), deleted: deleted });
     }
 
     if (action === 'batchAdd') {
@@ -437,24 +251,15 @@ function doPost(e) {
 
       for (var i = 0; i < items.length; i++) {
         var item = items[i];
-        if (!item || typeof item !== 'object') {
-          skipped++;
-          continue;
-        }
-        var itemId = (item.id !== undefined && item.id !== null) ? String(item.id).trim() : '';
+        var itemId = String(item.id || '').trim();
         if (itemId && existing[itemId]) {
           skipped++;
           continue;
         }
-        var batchRec = buildRecord_(item, tz);
-        if (existing[batchRec.id]) {
-          skipped++;
-          continue;
-        }
-        var row = recordToRow_(batchRec);
-        if (batchRec.category === '代購項目') proxyRows.push(row);
+        var row = recordToRow_(item, tz);
+        if (row[2] === '代購項目') proxyRows.push(row);
         else mainRows.push(row);
-        existing[batchRec.id] = true;
+        existing[row[0]] = true;
       }
 
       if (mainRows.length > 0) {
@@ -475,14 +280,23 @@ function doPost(e) {
     }
 
     // 預設 action === 'add'（支援直接傳入單筆 record 或 { action: 'add', record: {...} }）
-    var recInput = (payload.record && typeof payload.record === 'object') ? payload.record : payload;
-    var addRec = buildRecord_(recInput, tz);
+    var rec = payload.record || payload;
+    var rowData = recordToRow_(rec, tz);
+    var recId = rowData[0];
     var idsNow = existingIdSet_(ss);
 
-    if (idsNow[addRec.id]) {
-      return jsonOutput_({ ok: true, action: 'add', duplicate: true, id: addRec.id });
+    if (idsNow[recId]) {
+      return jsonOutput_({ ok: true, action: 'add', duplicate: true, id: recId });
     }
 
-    var addedSheet = appendRecord_(ss, addRec);
-    return jsonOutput_({
-      ok: true,
+    var targetSheetName = rowData[2] === '代購項目' ? SHEET_PROXY : SHEET_MAIN;
+    var targetSheet = getOrCreateSheet_(ss, targetSheetName);
+    targetSheet.appendRow(rowData);
+
+    return jsonOutput_({ ok: true, action: 'add', duplicate: false, id: recId });
+  } catch (err) {
+    return jsonOutput_({ ok: false, error: String(err) });
+  } finally {
+    try { lock.releaseLock(); } catch (ignore) {}
+  }
+}
