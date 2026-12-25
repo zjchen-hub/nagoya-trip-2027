@@ -1,302 +1,3598 @@
-/**
- * 2027 名古屋・北陸 5 日旅遊手帳 — Google 試算表雙向同步後端 (Google Apps Script)
- *
- * 綁定試算表：2027 名古屋北陸旅遊記帳表
- * Spreadsheet ID: 1GkEC29f2woDV9CtBIJY1pDJoDm8RXbsFVn5Nt6ra8Fg
- *
- * 部署步驟：
- * 1. 開啟試算表 → 上方選單「擴充功能」→「Apps Script」
- * 2. 將編輯器預設程式碼全部刪除，貼上本檔全部內容並按儲存（Ctrl+S / Cmd+S）
- * 3. 右上角「部署」→「新增部署」→ 選取類型「網頁應用程式」
- *    - 執行身分：我（您的 Google 帳號）
- *    - 誰可以存取：所有人
- * 4. 點選「部署」並完成授權，複製產生的「網頁應用程式網址」（https://script.google.com/macros/s/.../exec）
- * 5. 將網址貼回旅遊手帳網頁（或提供給開發者寫入預設網址），所有旅伴即可即時共用同一份帳本！
- */
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <title>冬浪漫北陸雙樂園 5 日｜專屬旅遊手帳</title>
 
-var SPREADSHEET_ID = '1GkEC29f2woDV9CtBIJY1pDJoDm8RXbsFVn5Nt6ra8Fg';
+  <!-- iOS Safari 原生全螢幕 Web App 設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="北陸雙樂園5日" />
+
+  <!-- Android Chrome / PWA 原生全螢幕 App 設定 -->
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#23406B" />
+  <meta name="application-name" content="北陸雙樂園5日" />
+
+  <!-- 雙平台 App Icon 與 PWA Manifest -->
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" href="" />
+  <link id="favicon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%2323406B'/%3E%3Cpolygon points='24,78 64,28 104,78' fill='%23FFFFFF' stroke='%23F2B441' stroke-width='4' stroke-linejoin='round'/%3E%3Crect x='40' y='76' width='48' height='26' fill='%23F6E7D2'/%3E%3Crect x='56' y='84' width='16' height='18' fill='%23D9482F'/%3E%3C/svg%3E" />
+  <link id="pwa-manifest-link" rel="manifest" href="" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --hakata-blue: #23406B;
+      --mentaiko-red: #D9482F;
+      --lantern-yellow: #F2B441;
+      --plum-pink: #E58FA6;
+      --pine-green: #2F7D6B;
+      --light-aqua: #7FB9D6;
+      --bg-pale-green: #EEF4F3;
+      --card-white: #FFFFFF;
+      --tint-blue: #F1F8FC;
+      --tint-yellow: #FEF9EC;
+      --tint-pink: #FDF2F5;
+      --tint-neutral: #F5F7FA;
+      --border-width: 1.5px;
+      --radius-card: 16px;
+      --radius-btn: 12px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --bottom-bar-height: 68px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+      background-color: var(--hakata-blue);
+    }
+
+    body {
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      background-color: var(--bg-pale-green);
+      color: var(--hakata-blue);
+      line-height: 1.65;
+      font-size: 16px;
+      padding-bottom: calc(var(--bottom-bar-height) + var(--safe-bottom) + 24px);
+      overscroll-behavior-y: contain;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input, textarea, select {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* 原生 App 頂部狀態欄 + App Top Bar (兼顧 iOS 瀏海與 Android 狀態列) */
+    .native-top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: var(--hakata-blue);
+      color: #FFFFFF;
+      padding-top: var(--safe-top);
+      border-bottom: 1.5px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .native-top-inner {
+      max-width: 600px;
+      margin: 0 auto;
+      height: 52px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .native-app-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .native-app-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background-color: #FFFFFF;
+      border: 1.5px solid var(--lantern-yellow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .native-app-title {
+      font-weight: 900;
+      font-size: 1.02rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn-top-install {
+      background-color: var(--lantern-yellow);
+      color: var(--hakata-blue);
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 0.82rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .btn-top-install.hidden {
+      display: none;
+    }
+
+    .app-container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 14px 14px 20px;
+    }
+
+    /* 底部原生導覽列 (Bottom Tab Bar) */
+    .native-bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background-color: #FFFFFF;
+      border-top: 1.5px solid var(--hakata-blue);
+      padding-bottom: var(--safe-bottom);
+    }
+
+    .native-bottom-inner {
+      max-width: 600px;
+      margin: 0 auto;
+      height: var(--bottom-bar-height);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: center;
+      padding: 4px 6px;
+    }
+
+    .tab-bar-btn {
+      background: transparent;
+      border: none;
+      color: var(--hakata-blue);
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      height: 100%;
+      cursor: pointer;
+      border-radius: 12px;
+      transition: transform 0.1s ease;
+    }
+
+    .tab-bar-btn:active {
+      transform: scale(0.94);
+    }
+
+    .tab-icon-pill {
+      padding: 4px 16px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .tab-bar-btn.active .tab-icon-pill {
+      background-color: var(--hakata-blue);
+      color: #FFFFFF;
+    }
+
+    .tab-bar-btn svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .tab-bar-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .tab-bar-btn.active .tab-bar-label {
+      font-weight: 900;
+      color: var(--hakata-blue);
+    }
+
+    /* Typography & Badges */
+    h1 {
+      font-size: 1.45rem;
+      font-weight: 900;
+      line-height: 1.3;
+      letter-spacing: 0.02em;
+    }
+
+    h2 {
+      font-size: 1.16rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    h3 {
+      font-size: 1.06rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      border: 1.5px solid var(--hakata-blue);
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .badge-red { background-color: var(--mentaiko-red); color: #FFFFFF; }
+    .badge-yellow { background-color: var(--lantern-yellow); color: var(--hakata-blue); }
+    .badge-green { background-color: var(--pine-green); color: #FFFFFF; }
+    .badge-aqua { background-color: var(--light-aqua); color: var(--hakata-blue); }
+    .badge-pink { background-color: var(--plum-pink); color: var(--hakata-blue); }
+    .badge-demo {
+      background-color: #FFFFFF;
+      color: var(--mentaiko-red);
+      border: 1.5px dashed var(--mentaiko-red);
+      font-size: 0.78rem;
+      padding: 2px 8px;
+    }
+
+    /* Card */
+    .card {
+      background-color: var(--card-white);
+      border: var(--border-width) solid var(--hakata-blue);
+      border-radius: var(--radius-card);
+      padding: 16px 15px;
+      margin-bottom: 16px;
+    }
+
+    /* Hero Card */
+    .hero-card {
+      background-color: var(--card-white);
+      border: var(--border-width) solid var(--hakata-blue);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .hero-svg-wrap {
+      width: 100%;
+      background-color: #DDF0F7;
+      border-bottom: var(--border-width) solid var(--hakata-blue);
+      display: block;
+      line-height: 0;
+    }
+
+    .hero-svg-wrap svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    @keyframes lanternSway {
+      0%, 100% { transform: rotate(-4deg); }
+      50% { transform: rotate(4deg); }
+    }
+    @keyframes steamRise {
+      0% { transform: translateY(0px); opacity: 0.85; }
+      50% { transform: translateY(-6px); opacity: 0.4; }
+      100% { transform: translateY(-12px); opacity: 0; }
+    }
+    @keyframes waterRipple {
+      0%, 100% { transform: translateX(0px); }
+      50% { transform: translateX(6px); }
+    }
+
+    .anim-lantern {
+      transform-origin: 50% 0%;
+      transform-box: fill-box;
+      animation: lanternSway 3.6s ease-in-out infinite;
+    }
+    .anim-lantern-delay {
+      transform-origin: 50% 0%;
+      transform-box: fill-box;
+      animation: lanternSway 4.2s ease-in-out 0.8s infinite;
+    }
+    .anim-steam-1 { animation: steamRise 3s ease-out infinite; }
+    .anim-steam-2 { animation: steamRise 3s ease-out 1.4s infinite; }
+    .anim-ripple { animation: waterRipple 4.5s ease-in-out infinite; }
+
+    .hero-content {
+      padding: 15px;
+    }
+
+    .trip-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .trip-subtitle {
+      font-size: 0.92rem;
+      color: var(--pine-green);
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    /* Status / Countdown Box */
+    .status-banner {
+      margin-top: 12px;
+      background-color: var(--tint-yellow);
+      border: var(--border-width) solid var(--hakata-blue);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .status-label {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--mentaiko-red);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .countdown-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      text-align: center;
+      margin-top: 6px;
+    }
+
+    .cd-box {
+      background-color: #FFFFFF;
+      border: var(--border-width) solid var(--hakata-blue);
+      border-radius: 10px;
+      padding: 6px 4px;
+    }
+
+    .cd-num {
+      font-size: 1.32rem;
+      font-weight: 900;
+      color: var(--hakata-blue);
+      line-height: 1.2;
+    }
+
+    .cd-unit {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--pine-green);
+    }
+
+    .tab-section {
+      display: none;
+    }
+
+    .tab-section.active {
+      display: block;
+    }
+
+    /* Boarding Pass Card */
+    .boarding-pass {
+      background-color: var(--card-white);
+      border: var(--border-width) solid var(--hakata-blue);
+      border-radius: var(--radius-card);
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+
+    .bp-header {
+      background-color: var(--hakata-blue);
+      color: #FFFFFF;
+      padding: 10px 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .bp-header.return-flight {
+      background-color: var(--pine-green);
+    }
+
+    .bp-body {
+      padding: 15px;
+    }
+
+    .bp-route {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .bp-code {
+      font-size: 1.55rem;
+      font-weight: 900;
+      line-height: 1.1;
+    }
+
+    .bp-city {
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .bp-terminal {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 8px;
+      background-color: var(--bg-pale-green);
+      border: 1px solid var(--hakata-blue);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .bp-time {
+      font-size: 1.28rem;
+      font-weight: 900;
+      color: var(--mentaiko-red);
+      margin-top: 6px;
+    }
+
+    .bp-duration-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--pine-green);
+    }
+
+    .bp-divider {
+      border-top: 1.5px dashed var(--hakata-blue);
+      margin: 12px 0;
+    }
+
+    .bp-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      font-size: 0.88rem;
+    }
+
+    .bp-meta-item span {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--pine-green);
+      font-weight: 700;
+    }
+
+    /* Day Selector Pills */
+    .day-selector {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .day-pill {
+      background-color: var(--card-white);
+      color: var(--hakata-blue);
+      border: var(--border-width) solid var(--hakata-blue);
+      border-radius: 12px;
+      padding: 7px 2px;
+      text-align: center;
+      cursor: pointer;
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      min-height: 62px;
+      justify-content: center;
+    }
+
+    .day-pill:active {
+      transform: scale(0.96);
+    }
+
+    .day-pill.active {
+      background-color: var(--hakata-blue);
+      color: #FFFFFF;
+    }
+
+    .day-pill .dp-day {
+      font-size: 0.8rem;
+      font-weight: 900;
+      color: var(--mentaiko-red);
+    }
+
+    .day-pill.active .dp-day {
+      color: var(--lantern-yellow);
+    }
+
+    .day-pill .dp-date {
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .day-pill .dp-week {
+      font-size: 0.78rem;
+    }
+
+    /* Daily Summary Panel */
+    .daily-summary-card {
+      background-color: var(--card-white);
+      border: var(--border-width) solid var(--hakata-blue);
+      border-radius: var(--radius-card);
+      padding: 13px 14px;
+      margin-bottom: 16px;
+    }
+
+    .summary-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .weather-live-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background-color: var(--tint-blue);
+      border: 1.5px solid var(--hakata-blue);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    .weather-main-text {
+      font-weight: 900;
+      font-size: 0.98rem;
+      color: var(--hakata-blue);
+    }
+
+    .weather-sub-text {
+      font-size: 0.84rem;
+      color: var(--pine-green);
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .weather-btns {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .outfit-box {
+      font-size: 0.9rem;
+      color: var(--hakata-blue);
+      margin-bottom: 10px;
+      padding: 0 2px;
+    }
+
+    .hotel-mini-bar {
+      padding-top: 10px;
+      border-top: 1.5px dashed var(--hakata-blue);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hotel-mini-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .hotel-mini-name {
+      font-weight: 900;
+      font-size: 0.95rem;
+      word-break: break-word;
+    }
+
+    .hotel-mini-sub {
+      font-size: 0.84rem;
+      color: var(--pine-green);
+      margin-top: 2px;
+    }
+
+    /* Timeline Cards */
+    @keyframes cardElasticIn {
+      0% { opacity: 0; transform: translateY(10px) scale(0.99); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .timeline-animate {
+      animation: cardElasticIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .event-card {
+      border: var(--border-width) solid var(--hakata-blue);
+      border-radius: var(--radius-card);
+      padding: 15px 14px;
+      background-color: var(--card-white);
+      transition: opacity 0.2s ease;
+    }
+
+    .event-card.type-sight { background-color: var(--tint-blue); }
+    .event-card.type-food { background-color: var(--tint-yellow); }
+    .event-card.type-shop { background-color: var(--tint-pink); }
+    .event-card.type-logistics { background-color: var(--tint-neutral); }
+
+    .event-card.completed {
+      opacity: 0.65;
+    }
+
+    .event-card.completed .event-title {
+      text-decoration: line-through;
+    }
+
+    .event-time-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .event-time {
+      font-weight: 900;
+      font-size: 1.02rem;
+      color: var(--hakata-blue);
+    }
+
+    .event-title {
+      font-size: 1.1rem;
+      font-weight: 900;
+      margin-bottom: 6px;
+    }
+
+    .event-desc {
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+    }
+
+    .event-details-box {
+      background-color: #FFFFFF;
+      border: 1.5px solid var(--hakata-blue);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+      display: grid;
+      gap: 5px;
+    }
+
+    .event-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    /* Buttons */
+    .btn-sm {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: var(--border-width) solid var(--hakata-blue);
+      background-color: #FFFFFF;
+      color: var(--hakata-blue);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      min-height: 44px;
+      flex-shrink: 0;
+    }
+
+    .btn-sm:active { transform: scale(0.97); }
+    .btn-sm.btn-blue { background-color: var(--hakata-blue); color: #FFFFFF; }
+    .btn-sm.btn-green { background-color: var(--pine-green); color: #FFFFFF; }
+    .btn-sm.btn-yellow { background-color: var(--lantern-yellow); color: var(--hakata-blue); }
+
+    .btn-xs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1.5px solid var(--hakata-blue);
+      background-color: #FFFFFF;
+      color: var(--hakata-blue);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      min-height: 34px;
+    }
+
+    .btn-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: var(--border-width) solid var(--hakata-blue);
+      background-color: #FFFFFF;
+      color: var(--hakata-blue);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 44px;
+    }
+
+    .btn-check.checked {
+      background-color: var(--pine-green);
+      color: #FFFFFF;
+    }
+
+    /* Transit Connector */
+    .transit-connector {
+      display: flex;
+      align-items: stretch;
+      padding: 6px 0 6px 16px;
+      gap: 12px;
+    }
+
+    .transit-line {
+      width: 3px;
+      background-color: var(--hakata-blue);
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .transit-box {
+      flex: 1;
+      background-color: #FFFFFF;
+      border: 1.5px dashed var(--hakata-blue);
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+    }
+
+    .transit-header {
+      font-weight: 700;
+      color: var(--pine-green);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    .transit-sub {
+      font-size: 0.85rem;
+      color: var(--hakata-blue);
+    }
+
+    /* Expense Tracker */
+    .expense-card {
+      background-color: #FFFFFF;
+      border: var(--border-width) solid var(--hakata-blue);
+      border-radius: var(--radius-card);
+      padding: 16px 14px;
+      margin-top: 20px;
+    }
+
+    .rate-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: var(--bg-pale-green);
+      border: 1.5px solid var(--hakata-blue);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      gap: 8px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .rate-input {
+      width: 86px;
+      padding: 6px 8px;
+      border: 1.5px solid var(--hakata-blue);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--hakata-blue);
+      text-align: right;
+      background: #FFFFFF;
+    }
+
+    .expense-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .input-field, .select-field {
+      width: 100%;
+      padding: 10px 10px;
+      border: 1.5px solid var(--hakata-blue);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.96rem;
+      color: var(--hakata-blue);
+      background-color: #FFFFFF;
+      min-height: 46px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: var(--tint-neutral);
+      border: 1.5px solid var(--hakata-blue);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--pine-green);
+    }
+
+    .expense-list {
+      list-style: none;
+      margin-top: 12px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .expense-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background-color: var(--tint-yellow);
+      border: 1.5px solid var(--hakata-blue);
+      border-radius: 10px;
+      gap: 8px;
+    }
+
+    .expense-total-bar {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1.5px solid var(--hakata-blue);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 900;
+      font-size: 1rem;
+      gap: 8px;
+    }
+
+    /* Checklist */
+    .progress-wrap {
+      background-color: var(--bg-pale-green);
+      border: 1.5px solid var(--hakata-blue);
+      border-radius: 12px;
+      height: 22px;
+      overflow: hidden;
+      margin: 10px 0 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background-color: var(--pine-green);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+
+    .checklist-add-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .checklist-ul {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+    }
+
+    .checklist-li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background-color: #FFFFFF;
+      border: 1.5px solid var(--hakata-blue);
+      border-radius: 12px;
+    }
+
+    .checklist-li.done {
+      background-color: var(--bg-pale-green);
+      opacity: 0.72;
+    }
+
+    .checklist-li.done .cl-text {
+      text-decoration: line-through;
+    }
+
+    .cl-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .cl-checkbox {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--pine-green);
+      flex-shrink: 0;
+    }
+
+    .btn-del {
+      background: #FFFFFF;
+      border: 1.5px solid var(--mentaiko-red);
+      color: var(--mentaiko-red);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      min-height: 38px;
+    }
+
+    /* Reference & Sync */
+    .hotel-card {
+      border: var(--border-width) solid var(--hakata-blue);
+      border-radius: var(--radius-card);
+      padding: 14px;
+      margin-bottom: 12px;
+      background-color: #FFFFFF;
+    }
+
+    .info-grid {
+      display: grid;
+      gap: 6px;
+      font-size: 0.93rem;
+      margin: 10px 0;
+    }
+
+    .emergency-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .emergency-box {
+      background-color: var(--tint-pink);
+      border: 1.5px solid var(--hakata-blue);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .emergency-num {
+      font-size: 1.6rem;
+      font-weight: 900;
+      color: var(--mentaiko-red);
+      display: block;
+      margin: 2px 0;
+      text-decoration: none;
+    }
+
+    .editable-note-box {
+      width: 100%;
+      min-height: 84px;
+      padding: 10px 12px;
+      border: 1.5px solid var(--hakata-blue);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      color: var(--hakata-blue);
+      background-color: var(--tint-yellow);
+      margin-top: 6px;
+    }
+
+    .code-box {
+      background-color: #1E293B;
+      color: #F8FAFC;
+      font-family: monospace;
+      font-size: 0.78rem;
+      padding: 10px;
+      border-radius: 10px;
+      overflow-x: auto;
+      white-space: pre;
+      margin: 8px 0;
+      max-height: 150px;
+    }
+
+    /* Modal for Dual-Platform App Install Guide (iOS & Android) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(35, 64, 107, 0.72);
+      z-index: 100;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      background-color: #FFFFFF;
+      border: 2px solid var(--hakata-blue);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 540px;
+      padding: 20px 18px calc(20px + var(--safe-bottom));
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+
+    .os-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .os-tab-btn {
+      padding: 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--hakata-blue);
+      background-color: #FFFFFF;
+      color: var(--hakata-blue);
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .os-tab-btn.active {
+      background-color: var(--hakata-blue);
+      color: #FFFFFF;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .anim-lantern, .anim-lantern-delay, .anim-steam-1, .anim-steam-2, .anim-ripple, .timeline-animate {
+        animation: none !important;
+      }
+      .tab-bar-btn, .tab-icon-pill, .progress-fill, .event-card { transition: none !important; }
+    }
+
+    /* 通行密碼鎖定畫面 (Passcode Lock Screen) */
+    .passcode-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background-color: var(--bg-pale-green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      padding-top: calc(20px + var(--safe-top));
+      padding-bottom: calc(20px + var(--safe-bottom));
+    }
+
+    .passcode-overlay.unlocked {
+      display: none;
+    }
+
+    .passcode-card {
+      width: 100%;
+      max-width: 400px;
+      background-color: #FFFFFF;
+      border: 2px solid var(--hakata-blue);
+      border-radius: 20px;
+      padding: 24px 20px;
+      text-align: center;
+    }
+
+    .passcode-icon-wrap {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 12px;
+      border-radius: 18px;
+      background-color: var(--tint-blue);
+      border: 2px solid var(--hakata-blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .passcode-input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 2px solid var(--hakata-blue);
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 1.25rem;
+      font-weight: 900;
+      text-align: center;
+      letter-spacing: 0.25em;
+      color: var(--hakata-blue);
+      background-color: var(--tint-yellow);
+      margin: 14px 0 10px;
+    }
+
+    .passcode-error {
+      color: var(--mentaiko-red);
+      font-size: 0.88rem;
+      font-weight: 700;
+      min-height: 22px;
+      margin-bottom: 8px;
+    }
+
+    @keyframes shakeBox {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+
+    .shake-anim {
+      animation: shakeBox 0.35s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 通行密碼鎖定畫面 -->
+  <div class="passcode-overlay" id="passcode-overlay" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+    <div class="passcode-card" id="passcode-card">
+      <div class="passcode-icon-wrap" aria-hidden="true">
+        <svg width="40" height="40" viewBox="0 0 128 128">
+          <polygon points="18,80 64,22 110,80" fill="#23406B" stroke="#F2B441" stroke-width="6" stroke-linejoin="round"/>
+          <rect x="38" y="78" width="52" height="30" fill="#F6E7D2" stroke="#23406B" stroke-width="4"/>
+          <rect x="56" y="88" width="16" height="20" fill="#D9482F"/>
+        </svg>
+      </div>
+      <span class="badge badge-aqua" style="margin-bottom:8px;">親友專屬旅遊手帳</span>
+      <h2 id="lock-title" style="justify-content:center; margin-bottom:4px;">冬浪漫北陸雙樂園 5 日</h2>
+      <p style="font-size:0.9rem; color:var(--pine-green);">請輸入同行親友通行密碼以解鎖行程</p>
+
+      <form id="passcode-form" autocomplete="off">
+        <input type="password" id="passcode-input" class="passcode-input" placeholder="輸入密碼" inputmode="numeric" />
+        <div class="passcode-error" id="passcode-error"></div>
+        <button type="submit" class="btn-sm btn-blue" style="width:100%; font-size:1rem;">🔓 解鎖進入手帳</button>
+      </form>
+      <p style="font-size:0.8rem; color:var(--pine-green); margin-top:12px;">
+        ※ 解鎖後本機將自動記住狀態，下次開啟免重複輸入。
+      </p>
+    </div>
+  </div>
+
+  <!-- 原生 App 頂部標題列 -->
+  <header class="native-top-bar">
+    <div class="native-top-inner">
+      <div class="native-app-brand">
+        <div class="native-app-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 128 128">
+            <polygon points="18,80 64,22 110,80" fill="#23406B" stroke="#F2B441" stroke-width="6" stroke-linejoin="round"/>
+            <rect x="38" y="78" width="52" height="30" fill="#F6E7D2" stroke="#23406B" stroke-width="4"/>
+            <rect x="56" y="88" width="16" height="20" fill="#D9482F"/>
+          </svg>
+        </div>
+        <span class="native-app-title">北陸雙樂園 5 日</span>
+      </div>
+      <button type="button" class="btn-top-install" id="btn-open-install">📲 加到桌面</button>
+    </div>
+  </header>
+
+  <div class="app-container" id="top-anchor">
+    <!-- SECTION 1: 總覽 -->
+    <section id="sec-overview" class="tab-section active">
+      <div class="hero-card">
+        <div class="hero-svg-wrap" aria-label="白川鄉合掌村冬季雪景與暖光屋台插畫">
+          <svg viewBox="0 0 600 230" xmlns="http://www.w3.org/2000/svg">
+            <rect width="600" height="230" fill="#DDF0F7" />
+            <polygon points="0,165 95,72 195,165" fill="#7FB9D6" stroke="#23406B" stroke-width="2" stroke-linejoin="round" />
+            <polygon points="95,72 72,95 88,100 95,90 105,102 118,94" fill="#FFFFFF" stroke="#23406B" stroke-width="1.5" stroke-linejoin="round" />
+            <polygon points="390,165 505,65 600,155 600,165" fill="#7FB9D6" stroke="#23406B" stroke-width="2" stroke-linejoin="round" />
+            <polygon points="505,65 480,88 498,94 505,84 516,96 530,87" fill="#FFFFFF" stroke="#23406B" stroke-width="1.5" stroke-linejoin="round" />
+
+            <g fill="#2F7D6B" stroke="#23406B" stroke-width="2" stroke-linejoin="round">
+              <polygon points="48,162 66,120 84,162" />
+              <polygon points="52,142 66,108 80,142" />
+              <polygon points="545,162 565,115 585,162" />
+              <polygon points="550,140 565,102 580,140" />
+            </g>
+
+            <g>
+              <rect x="168" y="132" width="112" height="36" fill="#F6E7D2" stroke="#23406B" stroke-width="2" />
+              <rect x="182" y="140" width="22" height="20" fill="#F2B441" stroke="#23406B" stroke-width="1.8" />
+              <line x1="193" y1="140" x2="193" y2="160" stroke="#23406B" stroke-width="1.5" />
+              <line x1="182" y1="150" x2="204" y2="150" stroke="#23406B" stroke-width="1.5" />
+              <rect x="242" y="140" width="22" height="20" fill="#F2B441" stroke="#23406B" stroke-width="1.8" />
+              <line x1="253" y1="140" x2="253" y2="160" stroke="#23406B" stroke-width="1.5" />
+              <line x1="242" y1="150" x2="264" y2="150" stroke="#23406B" stroke-width="1.5" />
+              <rect x="214" y="140" width="18" height="28" fill="#8C583A" stroke="#23406B" stroke-width="1.8" />
+              <polygon points="152,135 224,52 296,135" fill="#9A6B43" stroke="#23406B" stroke-width="2.2" stroke-linejoin="round" />
+              <path d="M150,135 L224,49 L298,135 L284,135 L224,66 L164,135 Z" fill="#FFFFFF" stroke="#23406B" stroke-width="2" stroke-linejoin="round" />
+              <rect x="216" y="96" width="16" height="16" fill="#F2B441" stroke="#23406B" stroke-width="1.8" />
+            </g>
+
+            <g>
+              <rect x="335" y="140" width="76" height="28" fill="#F6E7D2" stroke="#23406B" stroke-width="2" />
+              <rect x="348" y="146" width="16" height="15" fill="#F2B441" stroke="#23406B" stroke-width="1.6" />
+              <rect x="382" y="146" width="16" height="15" fill="#F2B441" stroke="#23406B" stroke-width="1.6" />
+              <polygon points="324,142 373,82 422,142" fill="#9A6B43" stroke="#23406B" stroke-width="2" stroke-linejoin="round" />
+              <path d="M322,142 L373,79 L424,142 L412,142 L373,93 L334,142 Z" fill="#FFFFFF" stroke="#23406B" stroke-width="1.8" stroke-linejoin="round" />
+            </g>
+
+            <g>
+              <rect x="44" y="150" width="82" height="32" fill="#FFFFFF" stroke="#23406B" stroke-width="2" />
+              <rect x="44" y="150" width="82" height="11" fill="#23406B" />
+              <polygon points="36,150 85,128 134,150" fill="#D9482F" stroke="#23406B" stroke-width="2" stroke-linejoin="round" />
+              <path class="anim-steam-1" d="M74,146 Q69,138 74,130" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" />
+              <path class="anim-steam-2" d="M88,146 Q93,138 88,130" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" />
+              <g class="anim-lantern">
+                <line x1="46" y1="150" x2="46" y2="156" stroke="#23406B" stroke-width="2" />
+                <rect x="39" y="156" width="14" height="18" rx="6" fill="#D9482F" stroke="#23406B" stroke-width="1.8" />
+                <line x1="41" y1="165" x2="51" y2="165" stroke="#F2B441" stroke-width="1.5" />
+              </g>
+              <g class="anim-lantern-delay">
+                <line x1="124" y1="150" x2="124" y2="156" stroke="#23406B" stroke-width="2" />
+                <rect x="117" y="156" width="14" height="18" rx="6" fill="#F2B441" stroke="#23406B" stroke-width="1.8" />
+                <line x1="119" y1="165" x2="129" y2="165" stroke="#D9482F" stroke-width="1.5" />
+              </g>
+            </g>
+
+            <path d="M0,168 Q180,162 360,170 T600,166 L600,230 L0,230 Z" fill="#FFFFFF" stroke="#23406B" stroke-width="2" />
+            <path d="M180,230 Q260,192 420,185 L600,182 L600,230 Z" fill="#7FB9D6" stroke="#23406B" stroke-width="2" />
+            <g class="anim-ripple" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" fill="none">
+              <path d="M270,206 Q290,202 310,206" />
+              <path d="M365,198 Q390,194 415,198" />
+              <path d="M460,212 Q488,208 516,212" />
+            </g>
+
+            <g fill="#FFFFFF" stroke="#23406B" stroke-width="1">
+              <circle cx="42" cy="36" r="4" />
+              <circle cx="142" cy="28" r="3.5" />
+              <circle cx="305" cy="34" r="4.5" />
+              <circle cx="430" cy="26" r="3.5" />
+              <circle cx="552" cy="40" r="4" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="hero-content">
+          <div class="trip-meta-row">
+            <span class="badge badge-red">2027 冬季限定</span>
+            <span class="badge badge-aqua">日本名古屋・北陸</span>
+            <span class="badge badge-green">5 天 4 夜</span>
+          </div>
+          <h1>冬浪漫北陸雙樂園 5 日</h1>
+          <p class="trip-subtitle">合掌村雪景・新穗高纜車・牧歌之里・樂高樂園・名花之里</p>
+
+          <div class="status-banner" id="trip-status-banner">
+            <div class="status-label">
+              <span id="status-title">⏳ 距離出發還有</span>
+              <span id="status-sub">2027/01/25 (一) 09:00 起飛</span>
+            </div>
+            <div id="status-body">
+              <div class="countdown-grid">
+                <div class="cd-box"><div class="cd-num" id="cd-days">--</div><div class="cd-unit">天</div></div>
+                <div class="cd-box"><div class="cd-num" id="cd-hours">--</div><div class="cd-unit">時</div></div>
+                <div class="cd-box"><div class="cd-num" id="cd-mins">--</div><div class="cd-unit">分</div></div>
+                <div class="cd-box"><div class="cd-num" id="cd-secs">--</div><div class="cd-unit">秒</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h2>✈️ 航班登機證（含台日 1 小時時差）</h2>
+
+      <article class="boarding-pass">
+        <div class="bp-header">
+          <span>去程航班｜OUTBOUND</span>
+          <span>2027/01/25 (一)</span>
+        </div>
+        <div class="bp-body">
+          <div class="bp-route">
+            <div>
+              <div class="bp-code">TPE</div>
+              <div class="bp-city">台北桃園</div>
+              <span class="bp-terminal">第 1 航廈</span>
+              <div class="bp-time">09:00</div>
+              <div style="font-size:0.8rem;">台灣時間 UTC+8</div>
+            </div>
+            <div class="bp-duration-box">
+              <span>飛行 2 小時 55 分</span>
+              <svg width="64" height="20" viewBox="0 0 64 20" fill="none" stroke="#23406B" stroke-width="2">
+                <line x1="2" y1="10" x2="54" y2="10" stroke-dasharray="4 3" />
+                <polygon points="54,5 62,10 54,15" fill="#D9482F" />
+              </svg>
+              <span class="badge badge-yellow">直飛</span>
+            </div>
+            <div>
+              <div class="bp-code">NGO</div>
+              <div class="bp-city">名古屋中部</div>
+              <span class="bp-terminal">第 2 航廈</span>
+              <div class="bp-time">12:55</div>
+              <div style="font-size:0.8rem;">日本時間 UTC+9</div>
+            </div>
+          </div>
+          <div class="bp-divider"></div>
+          <div class="bp-meta-grid">
+            <div class="bp-meta-item">
+              <span>航空公司</span>
+              <strong>台灣虎航 Tigerair</strong>
+            </div>
+            <div class="bp-meta-item">
+              <span>航班編號</span>
+              <strong>IT206</strong>
+            </div>
+            <div class="bp-meta-item">
+              <span>行李額度</span>
+              <strong>託運 20kg / 手提 10kg</strong>
+            </div>
+          </div>
+          <p style="font-size:0.85rem; color:var(--pine-green); margin-top:10px;">
+            ※ 團體包機行程，請於起飛前 2.5 小時（06:30）抵達桃園機場集合領取登機證。
+          </p>
+        </div>
+      </article>
+
+      <article class="boarding-pass">
+        <div class="bp-header return-flight">
+          <span>回程航班｜RETURN</span>
+          <span>2027/01/29 (五)</span>
+        </div>
+        <div class="bp-body">
+          <div class="bp-route">
+            <div>
+              <div class="bp-code">NGO</div>
+              <div class="bp-city">名古屋中部</div>
+              <span class="bp-terminal">第 2 航廈</span>
+              <div class="bp-time">21:15</div>
+              <div style="font-size:0.8rem;">日本時間 UTC+9</div>
+            </div>
+            <div class="bp-duration-box">
+              <span>飛行 3 小時 35 分</span>
+              <svg width="64" height="20" viewBox="0 0 64 20" fill="none" stroke="#23406B" stroke-width="2">
+                <line x1="2" y1="10" x2="54" y2="10" stroke-dasharray="4 3" />
+                <polygon points="54,5 62,10 54,15" fill="#2F7D6B" />
+              </svg>
+              <span class="badge badge-aqua">晚班機</span>
+            </div>
+            <div>
+              <div class="bp-code">TPE</div>
+              <div class="bp-city">台北桃園</div>
+              <span class="bp-terminal">第 1 航廈</span>
+              <div class="bp-time">23:50</div>
+              <div style="font-size:0.8rem;">台灣時間 UTC+8</div>
+            </div>
+          </div>
+          <div class="bp-divider"></div>
+          <div class="bp-meta-grid">
+            <div class="bp-meta-item">
+              <span>航空公司</span>
+              <strong>台灣虎航 Tigerair</strong>
+            </div>
+            <div class="bp-meta-item">
+              <span>航班編號</span>
+              <strong>IT209</strong>
+            </div>
+            <div class="bp-meta-item">
+              <span>機上餐食</span>
+              <strong>含去回程機上餐</strong>
+            </div>
+          </div>
+          <p style="font-size:0.85rem; color:var(--pine-green); margin-top:10px;">
+            ※ 備註：出團規定另註週一出發團回程為 IT209（21:45 起飛 / 23:45 抵台），實際時間以行前說明會確認單為準。
+          </p>
+        </div>
+      </article>
+
+      <div class="card">
+        <h2>🗺️ 五日行程亮點總覽</h2>
+        <div style="display:grid; gap:10px; font-size:0.94rem;">
+          <div><span class="badge badge-aqua">Day 1</span> <strong>1/25 (一)</strong> 桃園 → 名古屋中部機場 → 惠那峽展望台 → 溫泉飯店</div>
+          <div><span class="badge badge-aqua">Day 2</span> <strong>1/26 (二)</strong> 新穗高雙層空中纜車（雪壁迴廊）→ 飛驒高山上三之町老街</div>
+          <div><span class="badge badge-red">Day 3</span> <strong>1/27 (三)</strong> 白川鄉合掌村世界遺產 → 牧歌之里戲雪 → 長良川鐵道</div>
+          <div><span class="badge badge-pink">Day 4</span> <strong>1/28 (四)</strong> 名古屋樂高樂園＋水族館 → 三井 Outlet 長島 → 名花之里點燈</div>
+          <div><span class="badge badge-green">Day 5</span> <strong>1/29 (五)</strong> 名古屋市區／空港自由活動 → 搭機返回溫暖的家</div>
+        </div>
+        <div style="margin-top:14px;">
+          <button type="button" class="btn-sm btn-blue" id="btn-jump-itinerary" style="width:100%;">進入每日行程時間軸 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: 每日行程 -->
+    <section id="sec-itinerary" class="tab-section">
+      <div class="day-selector" role="tablist" aria-label="選擇旅行天數">
+        <button type="button" class="day-pill active" data-day="1">
+          <span class="dp-day">Day 1</span>
+          <span class="dp-date">1/25</span>
+          <span class="dp-week">週一</span>
+        </button>
+        <button type="button" class="day-pill" data-day="2">
+          <span class="dp-day">Day 2</span>
+          <span class="dp-date">1/26</span>
+          <span class="dp-week">週二</span>
+        </button>
+        <button type="button" class="day-pill" data-day="3">
+          <span class="dp-day">Day 3</span>
+          <span class="dp-date">1/27</span>
+          <span class="dp-week">週三</span>
+        </button>
+        <button type="button" class="day-pill" data-day="4">
+          <span class="dp-day">Day 4</span>
+          <span class="dp-date">1/28</span>
+          <span class="dp-week">週四</span>
+        </button>
+        <button type="button" class="day-pill" data-day="5">
+          <span class="dp-day">Day 5</span>
+          <span class="dp-date">1/29</span>
+          <span class="dp-week">週五</span>
+        </button>
+      </div>
+
+      <!-- 當日氣象與住宿資訊卡 -->
+      <div class="daily-summary-card">
+        <div class="summary-top-bar">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="badge badge-yellow" id="summary-day-badge">第 1 天｜01/25 (一)</span>
+            <span class="badge badge-aqua" id="weather-source-badge">歷年氣候參考</span>
+          </div>
+          <button type="button" class="btn-xs" id="btn-toggle-summary">收合資訊 ▲</button>
+        </div>
+
+        <div id="daily-summary-body">
+          <div class="weather-live-row">
+            <div style="flex:1; min-width:210px;">
+              <div class="weather-main-text" id="weather-main-text">☀️ 晴時多雲｜-1°C ~ 7°C｜降雨 10%</div>
+              <div class="weather-sub-text" id="weather-sub-text">地區：岐阜縣惠那市（出發前 15 天自動更新預報）</div>
+            </div>
+            <div class="weather-btns">
+              <button type="button" class="btn-xs" id="btn-refresh-weather">🔄 當地即時氣溫</button>
+              <a id="btn-tenki-link" href="https://tenki.jp/" target="_blank" rel="noopener" class="btn-xs" style="background:var(--lantern-yellow);">🌤️ tenki.jp</a>
+            </div>
+          </div>
+
+          <div class="outfit-box" id="outfit-text">
+            穿搭建議：洋蔥式穿法（發熱衣＋毛衣＋防風羽絨外套），山區傍晚氣溫驟降。
+          </div>
+
+          <div class="hotel-mini-bar">
+            <div class="hotel-mini-info">
+              <div class="hotel-mini-name" id="hotel-mini-name">🏨 湯快惠那峽國際飯店（示例）</div>
+              <div class="hotel-mini-sub" id="hotel-mini-station">鄰近：JR 中央本線「惠那站」車程約 12 分鐘</div>
+            </div>
+            <a id="hotel-mini-map" href="#" target="_blank" rel="noopener" class="btn-sm btn-blue">📍 地圖</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 行程時間軸 -->
+      <div id="timeline-container"></div>
+
+      <!-- 隨手記帳 -->
+      <div class="expense-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+          <h3 style="margin:0;">💴 <span id="expense-day-title">Day 1</span> 隨手記帳</h3>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="badge badge-aqua" id="sync-status-badge">📱 手機本機自動儲存</span>
+            <button type="button" class="btn-xs" id="btn-sync-now" title="立即從 Google 試算表重新同步" style="display:none;">🔄 同步</button>
+          </div>
+        </div>
+
+        <div class="rate-bar">
+          <label for="jpy-rate-input">日圓匯率（1 JPY = TWD）</label>
+          <input type="number" id="jpy-rate-input" class="rate-input" step="0.001" min="0.01" value="0.215" />
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <input type="text" id="exp-note" class="input-field" placeholder="項目名稱（例：合掌村布丁、藥妝代購、味噌豬排）" />
+        </div>
+
+        <div class="expense-grid-2">
+          <select id="exp-category" class="select-field" aria-label="花費分類">
+            <option value="總花費">個人/家庭（總花費）</option>
+            <option value="代購項目">幫人代買（代購分帳）</option>
+          </select>
+          <select id="exp-payment" class="select-field" aria-label="結帳方式">
+            <option value="Cash">Cash 現金</option>
+            <option value="台新FlyGo">台新 FlyGo 卡</option>
+            <option value="永豐大戶">永豐大戶卡</option>
+            <option value="國泰KOKO/CUBE">國泰 CUBE/KOKO</option>
+            <option value="匯豐Live+">匯豐 Live+ 卡</option>
+            <option value="IC卡(Suica/ICOCA)">交通 IC 卡</option>
+          </select>
+        </div>
+
+        <div class="expense-grid-2">
+          <select id="exp-currency" class="select-field" aria-label="幣別">
+            <option value="JPY">日圓 JPY ¥</option>
+            <option value="TWD">台幣 NTD $</option>
+          </select>
+          <input type="number" id="exp-amount" class="input-field" placeholder="輸入金額" min="1" inputmode="decimal" />
+        </div>
+
+        <div class="expense-grid-2">
+          <input type="text" id="exp-payer" class="input-field" placeholder="付款人（選填，記住上次名字）" aria-label="付款人" />
+          <input type="text" id="exp-remark" class="input-field" placeholder="備註（選填，例：幫媽買、退稅）" aria-label="備註" />
+        </div>
+
+        <label class="checkbox-row" for="exp-fee-check">
+          <span>計算 1.5% 海外刷卡手續費</span>
+          <input type="checkbox" id="exp-fee-check" />
+        </label>
+
+        <button type="button" class="btn-sm btn-green" id="btn-add-expense" style="width:100%;">＋ 新增並儲存這筆花費</button>
+
+        <ul class="expense-list" id="daily-expense-list"></ul>
+
+        <div class="expense-total-bar">
+          <span>當日小計（含手續費）</span>
+          <span id="daily-expense-total">¥0（約 NT$0）</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: 行前清單 -->
+    <section id="sec-checklist" class="tab-section">
+      <div class="card">
+        <h2>📋 出發前準備進度</h2>
+        <div style="display:flex; justify-content:space-between; font-weight:700; font-size:0.95rem;">
+          <span id="cl-count-text">已完成 0 / 0 項</span>
+          <span id="cl-percent-text" style="color:var(--pine-green);">0%</span>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-fill" id="cl-progress-bar"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🗓️ 行前待辦事項</h3>
+        <p style="font-size:0.88rem; color:var(--pine-green); margin-bottom:10px;">證件效期、網路與行前確認事項</p>
+        <div class="checklist-add-row">
+          <input type="text" id="add-todo-input" class="input-field" placeholder="新增行前待辦..." />
+          <button type="button" class="btn-sm btn-blue" id="btn-add-todo">新增</button>
+        </div>
+        <ul class="checklist-ul" id="list-todo"></ul>
+      </div>
+
+      <div class="card">
+        <h3>🧳 雪地行李準備清單</h3>
+        <p style="font-size:0.88rem; color:var(--pine-green); margin-bottom:10px;">依北陸豪雪地帶與新穗高（-10°C）特別整理</p>
+        <div class="checklist-add-row">
+          <input type="text" id="add-packing-input" class="input-field" placeholder="新增行李物品..." />
+          <button type="button" class="btn-sm btn-blue" id="btn-add-packing">新增</button>
+        </div>
+        <ul class="checklist-ul" id="list-packing"></ul>
+      </div>
+    </section>
+
+    <!-- SECTION 4: 住宿速查 & Google 試算表同步 -->
+    <section id="sec-reference" class="tab-section">
+      <div class="card">
+        <h2>☁️ 記帳同步 Google 試算表 & 匯出</h2>
+        <p style="font-size:0.9rem; color:var(--pine-green); margin-bottom:10px;">
+          已建立專屬共用試算表「<strong>2027 名古屋北陸旅遊記帳表</strong>」（含「總花費」、「代購」與自動統計「統計總覽」分頁）。綁定 Apps Script 同步網址後，所有旅伴新增與刪除的花費都會雙向即時同步！
+        </p>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+          <a href="https://docs.google.com/spreadsheets/d/1GkEC29f2woDV9CtBIJY1pDJoDm8RXbsFVn5Nt6ra8Fg/edit" target="_blank" rel="noopener" class="btn-sm btn-blue" style="text-align:center;">📊 開啟共用記帳試算表</a>
+          <button type="button" class="btn-sm btn-green" id="btn-export-csv">📥 下載完整花費 CSV</button>
+        </div>
+
+        <div style="background:var(--tint-blue); border:1.5px solid var(--hakata-blue); border-radius:12px; padding:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <label for="gas-webhook-url" style="font-weight:700;">
+              🔗 Google Apps Script 同步網址：
+            </label>
+            <span class="badge badge-aqua" id="ref-sync-status">尚未連線</span>
+          </div>
+          <input type="url" id="gas-webhook-url" class="input-field" placeholder="貼上 https://script.google.com/macros/s/.../exec" style="margin-bottom:8px;" />
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+            <button type="button" class="btn-sm btn-blue" id="btn-save-gas">儲存並測試連線</button>
+            <button type="button" class="btn-sm btn-green" id="btn-ref-sync-now">🔄 立即雙向同步</button>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+            <button type="button" class="btn-sm" id="btn-upload-local">⬆️ 上傳本機舊記帳</button>
+            <button type="button" class="btn-sm" id="btn-copy-share-link">🔗 複製旅伴共用連結</button>
+          </div>
+          <button type="button" class="btn-sm" id="btn-toggle-gas-guide" style="width:100%;">📖 查看 3 分鐘綁定教學與程式碼</button>
+          <div id="gas-sync-msg" style="font-size:0.84rem; color:var(--pine-green); font-weight:700; margin-top:8px; min-height:1.1em;"></div>
+
+          <div id="gas-guide-panel" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed var(--hakata-blue); font-size:0.86rem;">
+            <div><strong>3 步驟開啟多人雙向同步：</strong></div>
+            <div>1. 點上方「開啟共用記帳試算表」→ 上方選單「擴充功能」→「Apps Script」。</div>
+            <div>2. 刪除編輯器預設內容，貼上以下完整程式碼並儲存（完整檔案亦收錄於儲存庫 <code>apps-script/Code.gs</code>），再點「部署 → 新增部署 → 類型選：網頁應用程式」。</div>
+            <div style="margin:4px 0; padding:6px 8px; background:#FFFFFF; border:1px dashed var(--hakata-blue); border-radius:8px;">
+              <div>• <strong>執行身分</strong>：我（您的 Google 帳號）</div>
+              <div>• <strong>誰可以存取</strong>：所有人</div>
+            </div>
+            <div class="code-box" id="gas-sample-code">var SPREADSHEET_ID = '1GkEC29f2woDV9CtBIJY1pDJoDm8RXbsFVn5Nt6ra8Fg';
 var SHEET_MAIN = '總花費';
 var SHEET_PROXY = '代購';
-var HEADERS = [
-  'ID', '日期', '分類', '項目', '付款人', '幣別',
-  '費用(NTD)', '手續費(NTD)', '費用(JPY)', '手續費(JPY)',
-  '匯率', '結帳方式', '備註', '記錄時間'
-];
+var HEADERS = ['ID','日期','分類','項目','付款人','幣別','費用(NTD)','手續費(NTD)','費用(JPY)','手續費(JPY)','匯率','結帳方式','備註','記錄時間'];
 
-function getSpreadsheet_() {
-  return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
+function getSpreadsheet_() { return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID); }
+function getOrCreateSheet_(ss, name) { var s = ss.getSheetByName(name) || ss.insertSheet(name); if (s.getLastRow() === 0) s.appendRow(HEADERS); return s; }
+function jsonOutput_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
+function formatDateCell_(v, tz) {
+  if (!v) return '';
+  if (Object.prototype.toString.call(v) === '[object Date]' &amp;&amp; !isNaN(v.getTime())) return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  var m = String(v).trim().match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : String(v).trim();
 }
-
-function getOrCreateSheet_(ss, name) {
-  var sheet = ss.getSheetByName(name);
-  if (!sheet) {
-    sheet = ss.insertSheet(name);
-  }
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(HEADERS);
-  }
-  return sheet;
+function sanitizeText_(v) { var s = v == null ? '' : String(v).trim(); return /^[=+\-@]/.test(s) ? "'" + s : s; }
+function toNum_(v) { var n = Number(v); return isNaN(n) ? 0 : n; }
+function rowToRecord_(r, name, idx, tz) {
+  var id = r[0] !== '' &amp;&amp; r[0] != null ? String(r[0]).trim() : '';
+  var note = String(r[3] || '').trim(), jpy = toNum_(r[8]), ntd = toNum_(r[6]);
+  if (!id &amp;&amp; !note &amp;&amp; jpy === 0 &amp;&amp; ntd === 0) return null;
+  var rate = (r[10] === '' || r[10] == null || r[10] === '-') ? '-' : (isNaN(Number(r[10])) ? String(r[10]) : Number(r[10]));
+  return { id: id || ('sheet-' + name + '-' + idx), date: formatDateCell_(r[1], tz), category: String(r[2] || (name === SHEET_PROXY ? '代購項目' : '總花費')).trim(),
+    note: note || '旅遊消費', payer: String(r[4] || '').trim(), currency: String(r[5] || (jpy &gt; 0 ? 'JPY' : 'TWD')).trim() === 'TWD' ? 'TWD' : 'JPY',
+    ntd: ntd, feeNtd: toNum_(r[7]), jpy: jpy, feeJpy: toNum_(r[9]), rate: rate, payment: String(r[11] || 'Cash').trim(), remark: String(r[12] || '').trim(),
+    createdAt: r[13] ? (Object.prototype.toString.call(r[13]) === '[object Date]' ? Utilities.formatDate(r[13], tz, 'yyyy-MM-dd HH:mm:ss') : String(r[13])) : '' };
 }
-
-function jsonOutput_(obj) {
-  return ContentService
-    .createTextOutput(JSON.stringify(obj))
-    .setMimeType(ContentService.MimeType.JSON);
+function recordToRow_(d, tz) {
+  var id = String(d.id || (Date.now() + '-' + Math.floor(Math.random() * 10000)));
+  var rate = (d.rate === '-' || d.rate === '' || d.rate == null) ? '-' : (isNaN(Number(d.rate)) ? '-' : Number(d.rate));
+  return [id, formatDateCell_(d.date, tz), d.category === '代購項目' ? '代購項目' : '總花費', sanitizeText_(d.note || '旅遊消費'),
+    sanitizeText_(d.payer || ''), d.currency === 'TWD' ? 'TWD' : 'JPY', toNum_(d.ntd), toNum_(d.feeNtd), toNum_(d.jpy), toNum_(d.feeJpy),
+    rate, sanitizeText_(d.payment || 'Cash'), sanitizeText_(d.remark || ''), d.createdAt ? String(d.createdAt) : Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss')];
 }
-
-function formatDateCell_(val, tz) {
-  if (!val) return '';
-  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {
-    return Utilities.formatDate(val, tz, 'yyyy-MM-dd');
-  }
-  var s = String(val).trim();
-  // Normalize 2027/1/25 or 2027/01/25 -> 2027-01-25
-  var m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
-  if (m) {
-    return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
-  }
-  return s;
-}
-
-function sanitizeText_(val) {
-  var s = val === null || val === undefined ? '' : String(val).trim();
-  if (/^[=+\-@]/.test(s)) {
-    return "'" + s;
-  }
-  return s;
-}
-
-function toNum_(val) {
-  var n = Number(val);
-  return isNaN(n) ? 0 : n;
-}
-
-function rowToRecord_(row, sheetName, rowIndex, tz) {
-  var rawId = row[0] !== undefined && row[0] !== '' ? String(row[0]).trim() : '';
-  var note = String(row[3] || '').trim();
-  var jpy = toNum_(row[8]);
-  var ntd = toNum_(row[6]);
-  if (!rawId && !note && jpy === 0 && ntd === 0) {
-    return null;
-  }
-
-  var category = String(row[2] || (sheetName === SHEET_PROXY ? '代購項目' : '總花費')).trim();
-  var currency = String(row[5] || (jpy > 0 ? 'JPY' : 'TWD')).trim();
-  var rateVal = row[10];
-  var rate = (rateVal === '' || rateVal === null || rateVal === undefined || rateVal === '-') ? '-' : (isNaN(Number(rateVal)) ? String(rateVal) : Number(rateVal));
-
-  var createdAt = '';
-  if (row[13]) {
-    if (Object.prototype.toString.call(row[13]) === '[object Date]' && !isNaN(row[13].getTime())) {
-      createdAt = Utilities.formatDate(row[13], tz, 'yyyy-MM-dd HH:mm:ss');
-    } else {
-      createdAt = String(row[13]);
-    }
-  }
-
-  return {
-    id: rawId || ('sheet-' + sheetName + '-' + rowIndex),
-    date: formatDateCell_(row[1], tz),
-    category: category,
-    note: note || '旅遊消費',
-    payer: String(row[4] || '').trim(),
-    currency: currency === 'TWD' ? 'TWD' : 'JPY',
-    ntd: ntd,
-    feeNtd: toNum_(row[7]),
-    jpy: jpy,
-    feeJpy: toNum_(row[9]),
-    rate: rate,
-    payment: String(row[11] || 'Cash').trim(),
-    remark: String(row[12] || '').trim(),
-    createdAt: createdAt
-  };
-}
-
-function recordToRow_(data, tz) {
-  var id = String(data.id || (Date.now() + '-' + Math.floor(Math.random() * 10000)));
-  var category = data.category === '代購項目' ? '代購項目' : '總花費';
-  var currency = data.currency === 'TWD' ? 'TWD' : 'JPY';
-  var nowStr = data.createdAt ? String(data.createdAt) : Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
-  var rateVal = (data.rate === '-' || data.rate === '' || data.rate === null || data.rate === undefined) ? '-' : Number(data.rate);
-  if (rateVal !== '-' && isNaN(rateVal)) rateVal = '-';
-
-  return [
-    id,
-    formatDateCell_(data.date, tz),
-    category,
-    sanitizeText_(data.note || '旅遊消費'),
-    sanitizeText_(data.payer || ''),
-    currency,
-    toNum_(data.ntd),
-    toNum_(data.feeNtd),
-    toNum_(data.jpy),
-    toNum_(data.feeJpy),
-    rateVal,
-    sanitizeText_(data.payment || 'Cash'),
-    sanitizeText_(data.remark || ''),
-    nowStr
-  ];
-}
-
-function readAllRecords_(ss) {
-  var tz = ss.getSpreadsheetTimeZone() || 'Asia/Taipei';
-  var records = [];
-
-  [SHEET_MAIN, SHEET_PROXY].forEach(function (name) {
-    var sheet = ss.getSheetByName(name);
-    if (!sheet) return;
-    var lastRow = sheet.getLastRow();
-    if (lastRow <= 1) return;
-
-    var values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
-    for (var i = 0; i < values.length; i++) {
-      var rec = rowToRecord_(values[i], name, i + 2, tz);
-      if (rec) records.push(rec);
-    }
-  });
-
-  records.sort(function (a, b) {
-    if (a.date !== b.date) return a.date.localeCompare(b.date);
-    return String(a.id).localeCompare(String(b.id));
-  });
-
-  return records;
-}
-
 function existingIdSet_(ss) {
   var set = {};
-  [SHEET_MAIN, SHEET_PROXY].forEach(function (name) {
-    var sheet = ss.getSheetByName(name);
-    if (!sheet) return;
-    var lastRow = sheet.getLastRow();
-    if (lastRow <= 1) return;
-    var ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-    for (var i = 0; i < ids.length; i++) {
-      var id = String(ids[i][0] || '').trim();
-      if (id) set[id] = true;
-    }
+  [SHEET_MAIN, SHEET_PROXY].forEach(function(n) {
+    var s = ss.getSheetByName(n); if (!s || s.getLastRow() &lt;= 1) return;
+    s.getRange(2, 1, s.getLastRow() - 1, 1).getValues().forEach(function(x) { var id = String(x[0] || '').trim(); if (id) set[id] = true; });
   });
   return set;
 }
-
-function deleteById_(ss, targetId) {
-  var needle = String(targetId || '').trim();
-  if (!needle) return false;
-  var deleted = false;
-
-  [SHEET_MAIN, SHEET_PROXY].forEach(function (name) {
-    var sheet = ss.getSheetByName(name);
-    if (!sheet) return;
-    var lastRow = sheet.getLastRow();
-    if (lastRow <= 1) return;
-    var ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-    for (var i = ids.length - 1; i >= 0; i--) {
-      if (String(ids[i][0] || '').trim() === needle) {
-        sheet.deleteRow(i + 2);
-        deleted = true;
-      }
-    }
-  });
-
-  return deleted;
-}
-
-/**
- * GET: 讀取所有記帳資料
- * 支援：?action=ping（測試連線）或無參數（回傳全部記錄）
- */
 function doGet(e) {
   try {
-    var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : 'list';
-    if (action === 'ping') {
-      return jsonOutput_({ ok: true, message: 'Google Sheet Sync Ready', sheetId: SPREADSHEET_ID });
-    }
-    var ss = getSpreadsheet_();
-    var records = readAllRecords_(ss);
-    return jsonOutput_({
-      ok: true,
-      updatedAt: new Date().toISOString(),
-      records: records
+    if (e &amp;&amp; e.parameter &amp;&amp; e.parameter.action === 'ping') return jsonOutput_({ ok: true, sheetId: SPREADSHEET_ID });
+    var ss = getSpreadsheet_(), tz = ss.getSpreadsheetTimeZone() || 'Asia/Taipei', list = [];
+    [SHEET_MAIN, SHEET_PROXY].forEach(function(n) {
+      var s = ss.getSheetByName(n); if (!s || s.getLastRow() &lt;= 1) return;
+      s.getRange(2, 1, s.getLastRow() - 1, HEADERS.length).getValues().forEach(function(r, i) { var rec = rowToRecord_(r, n, i + 2, tz); if (rec) list.push(rec); });
     });
-  } catch (err) {
-    return jsonOutput_({ ok: false, error: String(err) });
-  }
+    list.sort(function(a, b) { return a.date !== b.date ? a.date.localeCompare(b.date) : String(a.id).localeCompare(String(b.id)); });
+    return jsonOutput_({ ok: true, updatedAt: new Date().toISOString(), records: list });
+  } catch (err) { return jsonOutput_({ ok: false, error: String(err) }); }
 }
-
-/**
- * POST: 新增、刪除或批次匯入記帳資料
- * payload.action: 'add' (預設) | 'delete' | 'batchAdd'
- */
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(10000);
-    var raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
-    var payload = JSON.parse(raw);
-    var action = payload.action || 'add';
-    var ss = getSpreadsheet_();
-    var tz = ss.getSpreadsheetTimeZone() || 'Asia/Taipei';
-
+    var p = JSON.parse((e &amp;&amp; e.postData &amp;&amp; e.postData.contents) || '{}'), action = p.action || 'add';
+    var ss = getSpreadsheet_(), tz = ss.getSpreadsheetTimeZone() || 'Asia/Taipei';
     if (action === 'delete') {
-      var deleted = deleteById_(ss, payload.id);
-      return jsonOutput_({ ok: true, action: 'delete', id: String(payload.id || ''), deleted: deleted });
-    }
-
-    if (action === 'batchAdd') {
-      var items = Array.isArray(payload.records) ? payload.records : [];
-      var existing = existingIdSet_(ss);
-      var mainRows = [];
-      var proxyRows = [];
-      var skipped = 0;
-
-      for (var i = 0; i < items.length; i++) {
-        var item = items[i];
-        var itemId = String(item.id || '').trim();
-        if (itemId && existing[itemId]) {
-          skipped++;
-          continue;
-        }
-        var row = recordToRow_(item, tz);
-        if (row[2] === '代購項目') proxyRows.push(row);
-        else mainRows.push(row);
-        existing[row[0]] = true;
-      }
-
-      if (mainRows.length > 0) {
-        var ms = getOrCreateSheet_(ss, SHEET_MAIN);
-        ms.getRange(ms.getLastRow() + 1, 1, mainRows.length, HEADERS.length).setValues(mainRows);
-      }
-      if (proxyRows.length > 0) {
-        var ps = getOrCreateSheet_(ss, SHEET_PROXY);
-        ps.getRange(ps.getLastRow() + 1, 1, proxyRows.length, HEADERS.length).setValues(proxyRows);
-      }
-
-      return jsonOutput_({
-        ok: true,
-        action: 'batchAdd',
-        added: mainRows.length + proxyRows.length,
-        skipped: skipped
+      var needle = String(p.id || '').trim(), del = false;
+      [SHEET_MAIN, SHEET_PROXY].forEach(function(n) {
+        var s = ss.getSheetByName(n); if (!s || s.getLastRow() &lt;= 1) return;
+        var ids = s.getRange(2, 1, s.getLastRow() - 1, 1).getValues();
+        for (var i = ids.length - 1; i &gt;= 0; i--) if (String(ids[i][0] || '').trim() === needle) { s.deleteRow(i + 2); del = true; }
       });
+      return jsonOutput_({ ok: true, action: 'delete', deleted: del });
     }
-
-    // 預設 action === 'add'（支援直接傳入單筆 record 或 { action: 'add', record: {...} }）
-    var rec = payload.record || payload;
-    var rowData = recordToRow_(rec, tz);
-    var recId = rowData[0];
-    var idsNow = existingIdSet_(ss);
-
-    if (idsNow[recId]) {
-      return jsonOutput_({ ok: true, action: 'add', duplicate: true, id: recId });
+    if (action === 'batchAdd') {
+      var items = Array.isArray(p.records) ? p.records : [], ex = existingIdSet_(ss), m = [], pr = [], skip = 0;
+      items.forEach(function(it) {
+        var id = String(it.id || '').trim(); if (id &amp;&amp; ex[id]) { skip++; return; }
+        var row = recordToRow_(it, tz); (row[2] === '代購項目' ? pr : m).push(row); ex[row[0]] = true;
+      });
+      if (m.length) { var ms = getOrCreateSheet_(ss, SHEET_MAIN); ms.getRange(ms.getLastRow() + 1, 1, m.length, HEADERS.length).setValues(m); }
+      if (pr.length) { var ps = getOrCreateSheet_(ss, SHEET_PROXY); ps.getRange(ps.getLastRow() + 1, 1, pr.length, HEADERS.length).setValues(pr); }
+      return jsonOutput_({ ok: true, action: 'batchAdd', added: m.length + pr.length, skipped: skip });
     }
+    var row = recordToRow_(p.record || p, tz), exNow = existingIdSet_(ss);
+    if (exNow[row[0]]) return jsonOutput_({ ok: true, action: 'add', duplicate: true, id: row[0] });
+    getOrCreateSheet_(ss, row[2] === '代購項目' ? SHEET_PROXY : SHEET_MAIN).appendRow(row);
+    return jsonOutput_({ ok: true, action: 'add', duplicate: false, id: row[0] });
+  } catch (err) { return jsonOutput_({ ok: false, error: String(err) }); }
+  finally { try { lock.releaseLock(); } catch (ignore) {} }
+}</div>
+            <button type="button" class="btn-xs" id="btn-copy-gas-code">📋 一鍵複製完整程式碼</button>
+            <div style="margin-top:6px;">3. 複製部署後產生的「網頁應用程式網址」貼回上方並按「儲存並測試連線」，再點「複製旅伴共用連結」丟進群組，大家點開即自動綁定！</div>
+          </div>
+        </div>
+      </div>
 
-    var targetSheetName = rowData[2] === '代購項目' ? SHEET_PROXY : SHEET_MAIN;
-    var targetSheet = getOrCreateSheet_(ss, targetSheetName);
-    targetSheet.appendRow(rowData);
+      <div class="card">
+        <h2>💰 五日旅程總支出彙整</h2>
+        <div id="total-budget-breakdown" style="display:grid; gap:6px; margin-bottom:12px;"></div>
+        <div style="background:var(--tint-yellow); border:1.5px solid var(--hakata-blue); border-radius:12px; padding:12px; display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-weight:900; font-size:1.02rem;">五日花費總計（含手續費）</span>
+          <div style="text-align:right;">
+            <div id="grand-total-jpy" style="font-size:1.25rem; font-weight:900; color:var(--mentaiko-red);">¥0</div>
+            <div id="grand-total-twd" style="font-size:0.92rem; font-weight:700;">約 NT$0</div>
+          </div>
+        </div>
+        <p style="font-size:0.85rem; color:var(--pine-green); margin-top:10px;">
+          ※ 提醒：團體導遊與領隊小費為每人每天 NT$300 × 5 天 ＝ NT$1,500（請準備台幣現金）。
+        </p>
+      </div>
 
-    return jsonOutput_({ ok: true, action: 'add', duplicate: false, id: recId });
-  } catch (err) {
-    return jsonOutput_({ ok: false, error: String(err) });
-  } finally {
-    try { lock.releaseLock(); } catch (ignore) {}
-  }
-}
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+          <h2 style="margin-bottom:0;">🏨 四晚住宿資訊速查</h2>
+          <span class="badge badge-demo">飯店以出團確認單為準</span>
+        </div>
+        <div id="hotel-reference-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>🛍️ 分區伴手禮與退稅攻略</h2>
+        <div style="display:grid; gap:10px;">
+          <div style="background:var(--tint-pink); border:1.5px solid var(--hakata-blue); border-radius:12px; padding:12px; font-size:0.92rem;">
+            <strong>Day 2｜飛驒高山上三之町老街：</strong>飛驒寶寶吊飾、地酒清酒、朴葉味噌、飛驒牛乳餅乾。（老街傳統店家多收現金，無免稅服務）
+          </div>
+          <div style="background:var(--tint-pink); border:1.5px solid var(--hakata-blue); border-radius:12px; padding:12px; font-size:0.92rem;">
+            <strong>Day 4｜三井 Outlet 爵士之夢長島：</strong>出示護照至服務台領外國旅客折價券，單店滿 ¥5,000（未稅）可辦理退稅。
+          </div>
+          <div style="background:var(--tint-pink); border:1.5px solid var(--hakata-blue); border-radius:12px; padding:12px; font-size:0.92rem;">
+            <strong>Day 5｜名古屋市區 & 中部國際機場：</strong>坂角總本舖蝦餅、青柳總本家外郎糕、小倉紅豆吐司餅。消耗品退稅封袋後<strong>出境前勿拆封</strong>。
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🆘 緊急聯絡與保險速查</h2>
+        <div class="emergency-grid">
+          <div class="emergency-box">
+            <span style="font-weight:700; font-size:0.9rem;">日本警察局</span>
+            <a href="tel:110" class="emergency-num">110</a>
+            <span style="font-size:0.8rem;">直撥免區碼</span>
+          </div>
+          <div class="emergency-box">
+            <span style="font-weight:700; font-size:0.9rem;">消防・救護車</span>
+            <a href="tel:119" class="emergency-num">119</a>
+            <span style="font-size:0.8rem;">急病・火警</span>
+          </div>
+        </div>
+
+        <div class="event-details-box" style="margin-bottom:12px;">
+          <div><strong>🇹🇼 台北駐大阪經濟文化辦事處（轄區含愛知/岐阜/三重）：</strong><br />急難救助專線：<a href="tel:+81-6-6227-8623" style="color:var(--mentaiko-red); font-weight:700;">+81-6-6227-8623</a>（日本境內直撥 06-6227-8623）</div>
+          <div><strong>🛡️ 旅行社責任保險（易遊網 / 旅遊家）：</strong><br />履約責任險 300 萬元 ＋ 意外醫療給付 20 萬元（團號：VDR0000000522 / NG005270125A）</div>
+        </div>
+
+        <label for="personal-booking-notes" style="font-weight:700; display:block;">
+          📝 個人訂位編號、領隊電話與旅平險保單備忘（自動儲存）：
+        </label>
+        <textarea id="personal-booking-notes" class="editable-note-box" placeholder="可在此輸入：領隊姓名與手機、自購旅平險保單號碼、餐廳預約代號..."></textarea>
+      </div>
+    </section>
+  </div>
+
+  <!-- 原生 App 底部固定分頁列 -->
+  <nav class="native-bottom-nav" aria-label="底部功能分頁列">
+    <div class="native-bottom-inner">
+      <button type="button" class="tab-bar-btn active" data-target="sec-overview">
+        <div class="tab-icon-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+        </div>
+        <span class="tab-bar-label">總覽</span>
+      </button>
+      <button type="button" class="tab-bar-btn" data-target="sec-itinerary">
+        <div class="tab-icon-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </div>
+        <span class="tab-bar-label">每日行程</span>
+      </button>
+      <button type="button" class="tab-bar-btn" data-target="sec-checklist">
+        <div class="tab-icon-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </div>
+        <span class="tab-bar-label">行前清單</span>
+      </button>
+      <button type="button" class="tab-bar-btn" data-target="sec-reference">
+        <div class="tab-icon-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </div>
+        <span class="tab-bar-label">住宿速查</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 雙平台 (iOS + Android) 原生 App 安裝引導視窗 -->
+  <div class="modal-backdrop" id="install-modal" role="dialog" aria-modal="true" aria-labelledby="modal-install-title">
+    <div class="modal-sheet">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h3 id="modal-install-title">📲 加到手機桌面變身專屬 App</h3>
+        <button type="button" class="btn-xs" id="btn-close-modal">關閉 ✕</button>
+      </div>
+      <p style="font-size:0.9rem; color:var(--pine-green);">
+        加入主畫面後，桌面上會出現專屬合掌村 App 圖示，點開即為<strong>全螢幕原生 App 體驗</strong>（隱藏瀏覽器網址列，支援離線查行程與記帳）。
+      </p>
+
+      <div id="android-native-prompt-box" style="display:none; margin:12px 0;">
+        <button type="button" class="btn-sm btn-green" id="btn-trigger-pwa-install" style="width:100%;">⚡ 一鍵安裝到 Android 桌面</button>
+      </div>
+
+      <div class="os-tabs">
+        <button type="button" class="os-tab-btn active" id="tab-os-ios">🍎 iPhone (Safari)</button>
+        <button type="button" class="os-tab-btn" id="tab-os-android">🤖 Android (Chrome)</button>
+      </div>
+
+      <div id="guide-ios" style="font-size:0.93rem; display:grid; gap:8px; background:var(--tint-blue); padding:12px; border-radius:12px; border:1.5px solid var(--hakata-blue);">
+        <div><strong>步驟 1：</strong>請確認使用 <strong>Safari 瀏覽器</strong>開啟（若從 LINE 點開，請點右下角「在預設瀏覽器開啟」）。</div>
+        <div><strong>步驟 2：</strong>點擊畫面下方工具列的 <strong>「分享」圖示</strong>（方框向上箭頭）。</div>
+        <div><strong>步驟 3：</strong>往下滑找到並點擊 <strong>「加入主畫面」</strong>，再按右上角「新增」即完成！</div>
+      </div>
+
+      <div id="guide-android" style="display:none; font-size:0.93rem; gap:8px; background:var(--tint-yellow); padding:12px; border-radius:12px; border:1.5px solid var(--hakata-blue);">
+        <div><strong>步驟 1：</strong>請確認使用 <strong>Chrome 瀏覽器</strong>開啟（若從 LINE 點開，請點右上角「⋮」→「在瀏覽器中開啟」）。</div>
+        <div><strong>步驟 2：</strong>點擊 Chrome 右上角的 <strong>「⋮」選單圖示</strong>。</div>
+        <div><strong>步驟 3：</strong>點擊 <strong>「加到主畫面」</strong> 或 <strong>「安裝應用程式」</strong>，確認新增後桌面就會出現專屬 App 圖示！</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      function setupNativeAppMeta() {
+        try {
+          const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#23406B"/><polygon points="24,78 64,28 104,78" fill="#FFFFFF" stroke="#F2B441" stroke-width="4" stroke-linejoin="round"/><rect x="40" y="76" width="48" height="26" fill="#F6E7D2"/><rect x="56" y="84" width="16" height="18" fill="#D9482F"/></svg>`;
+          const iconDataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgIcon);
+          const appleLink = document.getElementById("apple-touch-icon-link");
+          if (appleLink) appleLink.href = iconDataUrl;
+
+          const manifestObj = {
+            name: "冬浪漫北陸雙樂園 5 日｜專屬旅遊手帳",
+            short_name: "北陸雙樂園5日",
+            start_url: ".",
+            display: "standalone",
+            orientation: "portrait",
+            background_color: "#EEF4F3",
+            theme_color: "#23406B",
+            icons: [
+              { src: iconDataUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+              { src: iconDataUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+            ]
+          };
+          const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+          const manifestUrl = URL.createObjectURL(manifestBlob);
+          const manifestLink = document.getElementById("pwa-manifest-link");
+          if (manifestLink) manifestLink.href = manifestUrl;
+        } catch (e) {}
+      }
+
+      const TRIP_START_ISO = "2027-01-25T09:00:00+08:00";
+      const TRIP_END_ISO   = "2027-01-29T23:50:00+08:00";
+
+      const ITINERARY_DATA = {
+        1: {
+          dayLabel: "第 1 天",
+          dateIso: "2027-01-25",
+          dateStr: "2027/01/25 (一)",
+          locationName: "岐阜縣惠那市",
+          lat: 35.453,
+          lon: 137.408,
+          tenkiUrl: "https://tenki.jp/forecast/5/24/5220/21210/",
+          fallbackWeather: "☀️ 晴時多雲｜-1°C ~ 7°C｜降雨 10%",
+          outfit: "穿搭建議：洋蔥式穿法（發熱衣＋毛衣＋防風羽絨外套），山區傍晚氣溫驟降。",
+          hotel: {
+            name: "湯快惠那峽國際飯店（示例・或岐阜溫泉同級）",
+            isDemo: true,
+            address: "岐阜縣惠那市大井町 2709-399",
+            station: "JR 中央本線「惠那站」車程約 12 分鐘",
+            walkTime: "距惠那峽展望台步行約 5 分鐘",
+            checkIn: "15:00",
+            checkOut: "11:00",
+            bookingRef: "【待確認・出團前 4-7 日提供】",
+            mapUrl: "https://www.google.com/maps/search/?api=1&query=湯快リゾート+恵那峡国際ホテル"
+          },
+          events: [
+            {
+              id: "d1-1",
+              type: "logistics",
+              typeLabel: "機場集合・起飛",
+              time: "06:30 - 12:55",
+              title: "桃園國際機場 (TPE) → 名古屋中部國際機場 (NGO)",
+              desc: "06:30 於桃園機場第 1 航廈集合辦理團體登機，搭乘台灣虎航 IT206（09:00 起飛），預計日本時間 12:55 抵達名古屋中部國際機場。",
+              details: [
+                "機上餐食：含去程機上套餐 ＋ 名古屋名物炸蝦飯糰（天むす）＋ 飲料",
+                "入境提醒：事先填妥 Visit Japan Web 加快通關速度"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=中部国際空港+セントレア",
+              transitAfter: {
+                mode: "🚌 團體專屬旅遊巴士",
+                route: "中部國際機場 → 岐阜縣惠那峽（經伊勢灣岸・中央自動車道）",
+                duration: "預估車程約 1 小時 30 分（視高速公路路況而定）"
+              }
+            },
+            {
+              id: "d1-2",
+              type: "sight",
+              typeLabel: "觀光景點",
+              mustGo: true,
+              stayTime: "預計停留 50 分鐘",
+              time: "14:45 - 15:35",
+              title: "惠那峽展望台（傘岩・紅岩奇景）",
+              desc: "大井水壩攔截木曾川形成的人造湖峽谷，冬季山壁靜謐倒映於深谷碧水，可欣賞天然保護物「傘岩」與覆蓋紅苔的斷崖絕壁。",
+              details: [
+                "拍照亮點：展望台紅色大橋與峽谷奇岩全景",
+                "氣候備註：若遇大雪封路將依領隊安全評估調整"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=恵那峡展望台",
+              transitAfter: {
+                mode: "🚌 團體巴士接駁 / 步行",
+                route: "惠那峽展望台 → 當晚溫泉飯店",
+                duration: "車程約 5 分鐘（步行約 6 分鐘，約 450 公尺）"
+              }
+            },
+            {
+              id: "d1-3",
+              type: "food",
+              typeLabel: "晚餐饗宴",
+              time: "18:00 - 19:30",
+              title: "溫泉飯店內迎賓自助百匯或會席料理",
+              desc: "辦理入住並換上浴衣，享用岐阜在地山珍與季節食材烹調的豐盛晚宴，飯後可體驗露天溫泉與冬季星空。",
+              details: [
+                "料理類型：日式溫泉自助餐或迎賓會席料理（團體已含）",
+                "招牌菜色：岐阜鄉土料理、現烤牛排、季節甜點",
+                "訂位建議：團體已預留席次，依領隊公告用餐時段入場"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=恵那峡温泉"
+            }
+          ]
+        },
+        2: {
+          dayLabel: "第 2 天",
+          dateIso: "2027-01-26",
+          dateStr: "2027/01/26 (二)",
+          locationName: "岐阜縣飛驒高山・新穗高",
+          lat: 36.146,
+          lon: 137.252,
+          tenkiUrl: "https://tenki.jp/forecast/5/24/5220/21203/",
+          fallbackWeather: "❄️ 晴轉小雪｜-8°C ~ 1°C｜降雪 40%",
+          outfit: "穿搭建議：山頂比平地低 6~10°C！必備防水防滑鞋、毛帽、圍巾、防水手套與太陽眼鏡（防雪地反光）。",
+          hotel: {
+            name: "飛驒廣場溫泉飯店（示例・或高山格蘭比亞/美居同級）",
+            isDemo: true,
+            address: "岐阜縣高山市花岡町 2-60",
+            station: "JR 高山本線「高山站」步行約 5 分鐘",
+            walkTime: "距高山老街上三之町步行約 10 分鐘",
+            checkIn: "15:00",
+            checkOut: "10:00",
+            bookingRef: "【待確認・出團前 4-7 日提供】",
+            mapUrl: "https://www.google.com/maps/search/?api=1&query=ひだホテルプラザ+高山"
+          },
+          events: [
+            {
+              id: "d2-1",
+              type: "logistics",
+              typeLabel: "飯店出發",
+              time: "08:00",
+              title: "飯店早餐後集合出發前往奧飛驒溫泉鄉",
+              desc: "享用飯店內日式／西式早餐，整理隨身保暖裝備後搭乘專車前往中部山岳國立公園。",
+              details: ["隨身確認：太陽眼鏡、暖暖包、防滑鞋套"],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=新穂高ロープウェイ",
+              transitAfter: {
+                mode: "🚌 團體專屬旅遊巴士",
+                route: "岐阜・惠那地區 → 新穗高溫泉站（標高 1,117m）",
+                duration: "預估車程約 2 小時 10 分（中途停靠休息站）"
+              }
+            },
+            {
+              id: "d2-2",
+              type: "sight",
+              typeLabel: "觀光景點",
+              mustGo: true,
+              stayTime: "預計停留 2 小時",
+              time: "10:20 - 12:20",
+              title: "新穗高雙層空中纜車＆千石園地雪壁迴廊",
+              desc: "搭乘日本唯一雙層纜車直上標高 2,156 公尺的西穗高口站，俯瞰北阿爾卑斯連峰雪景，漫步超過 2 公尺高的「雪之迴廊」與鍋平高原戲雪區。",
+              details: [
+                "搭乘路線：新穗高溫泉站（1,117m）→ 鍋平高原站 → 西穗高口站（2,156m）",
+                "特別贈送：加贈香濃冰淇淋（如遇纜車定期檢修則改往奧飛驒熊牧場）"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=新穂高ロープウェイ+西穂高口駅",
+              transitAfter: {
+                mode: "🚡 雙層空中纜車下山 ＋ 🚌 巴士",
+                route: "西穗高口站 → 新穗高溫泉站 → 奧飛驒餐廳",
+                duration: "纜車約 15 分鐘 ＋ 巴士約 20 分鐘"
+              }
+            },
+            {
+              id: "d2-3",
+              type: "food",
+              typeLabel: "風味午餐",
+              time: "12:50 - 13:50",
+              title: "奧飛驒旬味御膳或飛驒牛御膳",
+              desc: "在銀白山景環繞下品嚐岐阜代表性美食「飛驒牛」，油花細緻入口即化，搭配暖胃味噌鍋物。",
+              details: [
+                "料理類型：日式鄉土御膳（團體餐標 ¥2,500 級）",
+                "招牌菜色：陶板燒飛驒牛、山菜天婦羅、飛驒越光米",
+                "訂位建議：團體已預訂座位"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=奥飛騨温泉郷",
+              transitAfter: {
+                mode: "🚌 團體專屬旅遊巴士",
+                route: "奧飛驒溫泉鄉 → 飛驒高山古之町並",
+                duration: "預估車程約 1 小時 10 分"
+              }
+            },
+            {
+              id: "d2-4",
+              type: "sight",
+              typeLabel: "老街散策",
+              mustGo: true,
+              stayTime: "預計停留 1.5 小時",
+              time: "15:00 - 16:30",
+              title: "飛驒高山古之町並・上三之町散策（米其林三星）",
+              desc: "保留江戶與明治時代木造建築的「飛驒小京都」，門前掛著杉葉球的百年造酒屋林立，邊走邊吃飛驒牛握壽司與烤醬油糰子。",
+              details: [
+                "必吃推薦：坂口屋／こって牛（飛驒牛握壽司）、御手洗糰子、清酒試飲",
+                "步行提醒：老街石板路冬季易結薄冰，請留意腳步"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=飛騨高山+上三之町",
+              transitAfter: {
+                mode: "🚌 團體巴士接駁",
+                route: "高山老街 → 飛驒高山溫泉飯店",
+                duration: "車程約 10 分鐘"
+              }
+            },
+            {
+              id: "d2-5",
+              type: "food",
+              typeLabel: "溫泉晚宴",
+              time: "18:30 - 20:00",
+              title: "高山溫泉飯店迎賓會席料理或百匯晚宴",
+              desc: "入住高山溫泉區飯店，享用主廚特製晚宴並浸泡天然溫泉舒緩一日疲勞。",
+              details: [
+                "料理類型：溫泉會席料理／百匯晚宴（團體已含）",
+                "招牌菜色：飛驒牛料理、高山拉麵、季節鮮魚"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=高山温泉"
+            }
+          ]
+        },
+        3: {
+          dayLabel: "第 3 天",
+          dateIso: "2027-01-27",
+          dateStr: "2027/01/27 (三)",
+          locationName: "岐阜縣白川鄉・郡上",
+          lat: 36.257,
+          lon: 136.906,
+          tenkiUrl: "https://tenki.jp/forecast/5/24/5220/21604/",
+          fallbackWeather: "🌨️ 陰有雪｜-5°C ~ 2°C｜降雪 60%",
+          outfit: "穿搭建議：白川鄉與牧歌之里積雪深厚（2~3公尺），務必穿高筒防水雪靴與厚羊毛襪，備妥備用襪。",
+          hotel: {
+            name: "長良川都飯店（示例・或岐阜萬楓/大桓飯店同級）",
+            isDemo: true,
+            address: "岐阜縣岐阜市長良福光 2695-2",
+            station: "JR「岐阜站」／名鐵「名鐵岐阜站」車程約 15 分鐘",
+            walkTime: "緊鄰長良川河畔與岐阜公園",
+            checkIn: "15:00",
+            checkOut: "11:00",
+            bookingRef: "【待確認・出團前 4-7 日提供】",
+            mapUrl: "https://www.google.com/maps/search/?api=1&query=都ホテル+岐阜長良川"
+          },
+          events: [
+            {
+              id: "d3-1",
+              type: "sight",
+              typeLabel: "世界遺產",
+              mustGo: true,
+              stayTime: "預計停留 1 小時 40 分",
+              time: "09:15 - 10:55",
+              title: "白川鄉合掌村（世界文化遺產・米其林三星）",
+              desc: "冬季積雪高達 2～3 公尺的童話雪村，陡峭如雙手合十的茅草屋頂覆滿白雪，漫步荻町聚落感受百年建築智慧。",
+              details: [
+                "拍照建議：明善寺前、三小屋周邊與村內水渠倒影",
+                "營業時間：村內商店與咖啡館多於 09:00 - 16:00 營業"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=白川郷合掌造り集落",
+              transitAfter: {
+                mode: "🚌 團體專屬旅遊巴士",
+                route: "白川鄉合掌村 → 蛭野高原・牧歌之里",
+                duration: "預估車程約 50 分鐘"
+              }
+            },
+            {
+              id: "d3-2",
+              type: "food",
+              typeLabel: "高原午餐",
+              time: "11:50 - 12:50",
+              title: "BBQ 燒肉套餐或岐阜鄉土料理",
+              desc: "於高原餐廳享用熱騰騰的燒肉套餐或岐阜鄉土鍋物，補充下午雪地活動能量。",
+              details: [
+                "料理類型：日式 BBQ 燒肉／鄉土料理（團體餐標 ¥2,500 級）",
+                "招牌菜色：雞ちゃん（岐阜味噌炒雞肉）、高原香腸"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=ひるがの高原+牧歌の里",
+              transitAfter: {
+                mode: "🚶 園區內步行移動",
+                route: "餐廳 → 牧歌之里戲雪廣場",
+                duration: "步行約 3 分鐘（約 200 公尺）"
+              }
+            },
+            {
+              id: "d3-3",
+              type: "sight",
+              typeLabel: "雪地體驗",
+              mustGo: true,
+              stayTime: "預計停留 1.5 小時",
+              time: "13:00 - 14:30",
+              title: "牧歌之里（雪盆・雪地甜甜圈・雪地泛舟）",
+              desc: "在海拔 1,000 公尺的高原雪場盡情玩雪！包含 60 分鐘無限暢玩雪盆或雪地甜甜圈，以及 6 人一組的雪地泛舟繞場體驗。",
+              details: [
+                "親子規定：12 歲以下兒童搭乘雪盆／雪地泛舟須由大人陪同",
+                "天候備案：若雪量不足則改為牧舍動物餵食見學及品嚐香濃冰淇淋"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=牧歌の里",
+              transitAfter: {
+                mode: "🚌 團體專屬旅遊巴士",
+                route: "牧歌之里 → 長良川鐵道「北濃站」",
+                duration: "預估車程約 35 分鐘"
+              }
+            },
+            {
+              id: "d3-4",
+              type: "sight",
+              typeLabel: "景觀鐵道",
+              mustGo: false,
+              stayTime: "乘車約 50 分鐘",
+              time: "15:15 - 16:05",
+              title: "長良川鐵道觀光列車（北濃站 → 郡上八幡站）",
+              desc: "搭乘彩繪地方小火車沿著清澈長良川溪谷緩行，欣賞冬季雪景田園風光，抵達歷史水都郡上八幡。",
+              details: [
+                "乘車區間：北濃站（起站）→ 郡上八幡站（下車站）",
+                "路線方向：長良川鐵道越美南線（往美濃太田方向）"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=郡上八幡駅",
+              transitAfter: {
+                mode: "🚌 團體巴士接駁",
+                route: "郡上八幡站 → 岐阜市區飯店",
+                duration: "預估車程約 1 小時 10 分"
+              }
+            },
+            {
+              id: "d3-5",
+              type: "food",
+              typeLabel: "晚餐饗宴",
+              time: "18:30 - 20:00",
+              title: "日式燒肉吃到飽（含軟性飲料）或涮涮鍋吃到飽",
+              desc: "大口享用日式燒肉或熱呼呼涮涮鍋無限暢食，為充實的雪國行程畫下句點。",
+              details: [
+                "料理類型：燒肉／涮涮鍋吃到飽（團體餐標 ¥3,500 級）",
+                "飲品包含：軟性飲料無限暢飲"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=岐阜駅+焼肉"
+            }
+          ]
+        },
+        4: {
+          dayLabel: "第 4 天",
+          dateIso: "2027-01-28",
+          dateStr: "2027/01/28 (四)",
+          locationName: "愛知縣名古屋・三重長島",
+          lat: 35.032,
+          lon: 136.731,
+          tenkiUrl: "https://tenki.jp/forecast/5/27/5310/23205/",
+          fallbackWeather: "☀️ 晴朗微冷｜2°C ~ 10°C｜降雨 10%",
+          outfit: "穿搭建議：名古屋與長島臨海海風較大，建議穿方便穿脫的保暖外套（樂園與 Outlet 室內外溫差大）。",
+          hotel: {
+            name: "名古屋 IBIS 飯店（示例・或名古屋 TRAVELODGE/MYSTAYS 同級）",
+            isDemo: true,
+            address: "愛知縣名古屋市中村區名站 5-28-12",
+            station: "JR「名古屋站」櫻通口步行約 8 分鐘 / 地鐵「國際中心站」步行 3 分鐘",
+            walkTime: "步行可達名古屋車站百貨與地下街",
+            checkIn: "15:00",
+            checkOut: "11:00",
+            bookingRef: "【待確認・出團前 4-7 日提供】",
+            mapUrl: "https://www.google.com/maps/search/?api=1&query=イビススタイルズ名古屋"
+          },
+          events: [
+            {
+              id: "d4-1",
+              type: "sight",
+              typeLabel: "主題樂園",
+              mustGo: true,
+              stayTime: "預計停留 3.5 小時",
+              time: "09:30 - 13:00",
+              title: "名古屋樂高樂園 LEGOLAND ＋ SEA LIFE 樂高水族館",
+              desc: "日本首座戶外樂高樂園，暢玩 8 大主題園區與超過 40 項設施，必看千萬積木打造的「小小世界」與 2 公尺高名古屋城；並可進入樂高水族館觸摸探索。",
+              details: [
+                "本日午餐自理：園區內推薦「Brick House Burger」積木漢堡或「Knight's Table」餐廳（預算約 ¥1,500~¥2,200/人）",
+                "下載官方 App 可即時查看各設施排隊時間"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=レゴランド・ジャパン",
+              transitAfter: {
+                mode: "🚌 團體專屬旅遊巴士",
+                route: "名古屋港金城埠頭 → 名古屋市區免稅店 → 三重縣長島",
+                duration: "樂高樂園至免稅店約 30 分鐘；免稅店至長島約 40 分鐘"
+              }
+            },
+            {
+              id: "d4-2",
+              type: "shop",
+              typeLabel: "免稅採購",
+              time: "13:40 - 14:40",
+              title: "市區光伸免稅店",
+              desc: "選購日本熱門保健食品、藥妝、人氣零食與伴手禮。",
+              details: [
+                "推薦商品：日本健康食品、抹茶點心、保濕保養品",
+                "退稅資訊：出示護照享免稅優惠，可刷卡或日圓現金"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=名古屋+免税店",
+              transitAfter: {
+                mode: "🚌 團體專屬旅遊巴士",
+                route: "名古屋市區 → 三井 Outlet Park 爵士之夢長島",
+                duration: "預估車程約 40 分鐘"
+              }
+            },
+            {
+              id: "d4-3",
+              type: "shop",
+              typeLabel: "Outlet 購物・美食",
+              time: "15:20 - 17:40",
+              title: "三井 OUTLET PARK 爵士之夢長島（含晚餐自理）",
+              desc: "日本最大級暢貨中心，集結超過 240 間國內外品牌與名古屋在地名店美食街。",
+              details: [
+                "推薦商品：日系男女裝、童裝、運動鞋款、鍋具雜貨",
+                "晚餐推薦（自理）：「矢場とん」名古屋味噌豬排、「宮きしめん」寬扁烏龍麵（預算約 ¥1,500~¥2,500/人，建議 17:00 前用餐避開人潮）",
+                "退稅與營業時間：10:00 - 20:00；憑護照至綜合服務台領取外國旅客折價券，單店滿 ¥5,000（未稅）可退稅"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=三井アウトレットパーク+ジャズドリーム長島",
+              transitAfter: {
+                mode: "🚌 團體專屬旅遊巴士",
+                route: "長島 Outlet → 名花之里（三重縣桑名市）",
+                duration: "預估車程約 15 分鐘"
+              }
+            },
+            {
+              id: "d4-4",
+              type: "sight",
+              typeLabel: "冬季燈海",
+              mustGo: true,
+              stayTime: "預計停留 1.5 小時",
+              time: "18:00 - 19:30",
+              title: "名花之里・冬季點燈嘉年華",
+              desc: "日本三大燈飾盛典之一！數百萬顆 LED 打造浪漫水上燈海與長達數百公尺的「光之隧道」，搭配聲光主秀震撼人心。",
+              details: [
+                "點燈期間：2026/10/18 ~ 2027/05/31（日落後點燈）",
+                "夜間保暖：夜晚氣溫約 3°C，建議戴上毛帽與手套賞燈"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=なばなの里",
+              transitAfter: {
+                mode: "🚌 團體巴士返回市區",
+                route: "名花之里 → 名古屋市區飯店",
+                duration: "預估車程約 45 分鐘"
+              }
+            }
+          ]
+        },
+        5: {
+          dayLabel: "第 5 天",
+          dateIso: "2027-01-29",
+          dateStr: "2027/01/29 (五)",
+          locationName: "愛知縣名古屋・常滑機場",
+          lat: 35.181,
+          lon: 136.906,
+          tenkiUrl: "https://tenki.jp/forecast/5/26/5110/23100/",
+          fallbackWeather: "☀️ 晴時多雲｜3°C ~ 11°C｜降雨 10%",
+          outfit: "穿搭建議：市區逛街與搭機日，建議穿著輕便好穿脫的衣物，預留行李箱空間收納戰利品。",
+          hotel: {
+            name: "溫暖的家（晚班機 IT209 23:50 抵達桃園）",
+            isDemo: false,
+            address: "桃園國際機場 第 1 航廈",
+            station: "機場捷運 A12 機場第一航廈站",
+            walkTime: "平安返抵台灣",
+            checkIn: "23:50 抵台",
+            checkOut: "11:00 飯店退房",
+            bookingRef: "回程班機 IT209（21:15 NGO → 23:50 TPE）",
+            mapUrl: "https://www.google.com/maps/search/?api=1&query=桃園國際機場第一航廈"
+          },
+          events: [
+            {
+              id: "d5-1",
+              type: "logistics",
+              typeLabel: "飯店早餐・退房",
+              time: "08:30 - 10:30",
+              title: "飯店早餐後辦理退房（行李寄放櫃檯）",
+              desc: "由於搭乘晚班機 IT209（21:15 起飛），退房後可先將大件行李寄放飯店大廳，輕鬆展開名古屋市區自由活動。",
+              details: ["行李確認：液體、噴霧、果凍類伴手禮請務必預留空間放入託運行李（限重 20kg）"],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=名古屋駅",
+              transitAfter: {
+                mode: "🚶 步行 / 🚇 名古屋地鐵東山線",
+                route: "名古屋站 → 榮商圈（久屋大通公園・綠洲 21）",
+                duration: "地鐵約 5 分鐘（步行轉乘約 6 分鐘）"
+              }
+            },
+            {
+              id: "d5-2",
+              type: "food",
+              typeLabel: "自由午餐推薦",
+              time: "11:30 - 13:00",
+              title: "名古屋名物午餐推薦（敬請自理）",
+              desc: "自由活動時段可前往名古屋車站地下街（ESCA）或榮商圈品嚐經典「名古屋飯（なごやめし）」。",
+              details: [
+                "料理類型：鰻魚飯三吃（ひつまぶし）／炸雞翅／味噌烏龍麵",
+                "招牌推薦：備長鰻魚飯（ESCA 地下街）、世界の山ちゃん（夢幻手羽先）、山本屋總本家（味噌煮烏龍麵）",
+                "預算與訂位：約 ¥1,800~¥4,500/人；建議 11:30 開店即入座免排長隊"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=エスカ地下街+名古屋",
+              transitAfter: {
+                mode: "🚶 步行逛街移動",
+                route: "名古屋車站高島屋 / 名鐵百貨 / 千里馬藥局商圈",
+                duration: "全程步行約 5~10 分鐘（約 400 公尺）"
+              }
+            },
+            {
+              id: "d5-3",
+              type: "shop",
+              typeLabel: "最後補貨・空港體驗",
+              time: "14:00 - 18:30",
+              title: "名古屋車站最後採買 → 中部國際機場 4F 商店街",
+              desc: "回飯店領取行李後隨團前往中部國際機場，4 樓設有江戶風「提燈橫丁」與歐風「紅磚街」，還有可看飛機起落的展望風呂「風之湯」。",
+              details: [
+                "推薦商品：蝦餅禮盒、名古屋限定薯條三兄弟、機場免稅店精品與清酒",
+                "集合提醒：請依領隊約定時間（約 18:45）於第 2 航廈團體櫃檯集合辦理報到與託運"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=中部国際空港+スカイタウン",
+              transitAfter: {
+                mode: "🚌 團體巴士 / 名鐵特急 μ-SKY",
+                route: "名古屋市區飯店 → 中部國際機場（CENTRAIR）",
+                duration: "專車約 45 分鐘（若自行搭乘名鐵特急約 28 分鐘）"
+              }
+            },
+            {
+              id: "d5-4",
+              type: "logistics",
+              typeLabel: "搭機返台",
+              time: "21:15 - 23:50",
+              title: "名古屋中部國際機場 (NGO) → 桃園國際機場 (TPE)",
+              desc: "搭乘台灣虎航 IT209 班機返回台北，機上享用晚餐，預計台灣時間 23:50 抵達桃園國際機場第 1 航廈，結束愉快的北陸五日之旅。",
+              details: [
+                "機上餐食：含回程機上套餐",
+                "飛行時間：3 小時 35 分（台日時差 -1 小時）"
+              ],
+              mapUrl: "https://www.google.com/maps/search/?api=1&query=桃園國際機場"
+            }
+          ]
+        }
+      };
+
+      const DEFAULT_CHECKLIST = {
+        todo: [
+          { id: "td-1", text: "確認護照正本效期（須滿 6 個月以上，至 2027/07/30 後）", done: false },
+          { id: "td-2", text: "出發前 1 週線上填寫日本入境 Visit Japan Web（生成 QR Code）", done: false },
+          { id: "td-3", text: "兌換日圓現鈔（建議多換 ¥1,000 鈔票與百圓硬幣方便老街小吃）", done: false },
+          { id: "td-4", text: "準備台幣現金：領隊導遊小費 NT$1,500/人（NT$300 × 5 天）", done: false },
+          { id: "td-5", text: "購買日本漫遊網卡 / eSIM 並確認手機支援設定", done: false },
+          { id: "td-6", text: "出發前 4～7 天確認最終出團說明會資料與飯店名單", done: false }
+        ],
+        packing: [
+          { id: "pk-1", text: "防水防滑高筒雪靴（新穗高與白川鄉雪地專用）", done: false },
+          { id: "pk-2", text: "中厚保暖滑雪襪 / 羊毛襪（每人至少 3～4 雙）", done: false },
+          { id: "pk-3", text: "防風防水羽絨外套 ＋ 發熱衣 ＋ 刷毛中層衣", done: false },
+          { id: "pk-4", text: "防水滑雪手套、毛帽（遮耳）、圍巾", done: false },
+          { id: "pk-5", text: "太陽眼鏡（雪地陽光反射強烈，新穗高必備）", done: false },
+          { id: "pk-6", text: "貼式暖暖包、保濕乳液、護唇膏（日本冬季乾燥）", done: false },
+          { id: "pk-7", text: "行動電源（務必放隨身行李，不可託運）與充電線", done: false },
+          { id: "pk-8", text: "個人常備藥品（感冒藥、腸胃藥、暈車藥、OK繃）", done: false }
+        ]
+      };
+
+      const STORAGE_KEY = "nagoya_hokuriku_2027_app_v3";
+      const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1GkEC29f2woDV9CtBIJY1pDJoDm8RXbsFVn5Nt6ra8Fg/edit";
+      const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxKN-P5g_u70VgSk3DtInxuFoEyxud80gQ220NHZl8JavWx4u-mAZbNH8idcE8-lx9u/exec"; // 部署完成後可填入 https://script.google.com/macros/s/.../exec 讓所有人免設定自動同步
+      let deferredInstallPrompt = null;
+      let weatherCache = {};
+      let isSyncing = false;
+      let lastSyncAttemptMs = 0;
+
+      let appState = {
+        currentDay: 1,
+        jpyRate: 0.215,
+        completedEvents: {},
+        expenses: { 1: [], 2: [], 3: [], 4: [], 5: [] },
+        checklist: JSON.parse(JSON.stringify(DEFAULT_CHECKLIST)),
+        bookingNotes: "",
+        gasUrl: "",
+        payerName: "",
+        pendingDeletes: [],
+        lastSyncTime: "",
+        summaryCollapsed: false
+      };
+
+      function isValidGasUrl(url) {
+        return typeof url === "string" && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_\-]+\/exec(\?.*)?$/.test(url.trim());
+      }
+
+      function getActiveGasUrl() {
+        const candidate = (appState.gasUrl || DEFAULT_GAS_URL || "").trim();
+        return candidate.startsWith("https://") ? candidate : "";
+      }
+
+      function loadState() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("nagoya_hokuriku_2027_app_v2");
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            appState = {
+              ...appState,
+              ...parsed,
+              expenses: { 1: [], 2: [], 3: [], 4: [], 5: [], ...(parsed.expenses || {}) },
+              pendingDeletes: Array.isArray(parsed.pendingDeletes) ? parsed.pendingDeletes : [],
+              checklist: parsed.checklist && parsed.checklist.todo ? parsed.checklist : JSON.parse(JSON.stringify(DEFAULT_CHECKLIST))
+            };
+          }
+          const params = new URLSearchParams(window.location.search);
+          const sharedGas = (params.get("gas") || "").trim();
+          if (isValidGasUrl(sharedGas) && sharedGas !== appState.gasUrl) {
+            appState.gasUrl = sharedGas;
+            saveState();
+          }
+        } catch (e) {}
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        } catch (e) {}
+      }
+
+      function decodeWeatherCode(code) {
+        if (code === 0) return "☀️ 晴朗";
+        if (code <= 3) return "⛅ 晴時多雲";
+        if (code <= 48) return "🌫️ 有霧";
+        if (code <= 67) return "🌧️ 有雨";
+        if (code <= 77) return "❄️ 降雪";
+        if (code <= 82) return "🌦️ 陣雨";
+        if (code <= 86) return "🌨️ 陣雪";
+        return "⛈️ 雷陣雨";
+      }
+
+      async function fetchDayWeather(dayNum, forceLive) {
+        const d = ITINERARY_DATA[dayNum];
+        const badgeEl = document.getElementById("weather-source-badge");
+        const mainEl = document.getElementById("weather-main-text");
+        const subEl = document.getElementById("weather-sub-text");
+        const tenkiEl = document.getElementById("btn-tenki-link");
+
+        tenkiEl.href = d.tenkiUrl;
+        mainEl.textContent = d.fallbackWeather;
+        subEl.textContent = `地區：${d.locationName}（出發前 15 天自動顯示預報）`;
+        badgeEl.textContent = "歷年氣候參考";
+        badgeEl.className = "badge badge-aqua";
+
+        const cacheKey = `${dayNum}_${forceLive ? "live" : "auto"}`;
+        if (weatherCache[cacheKey]) {
+          applyWeatherResult(weatherCache[cacheKey]);
+          return;
+        }
+
+        const now = new Date();
+        const tripDate = new Date(d.dateIso + "T00:00:00+09:00");
+        const diffDays = Math.ceil((tripDate - now) / (1000 * 60 * 60 * 24));
+        const inForecastWindow = diffDays <= 15 && diffDays >= -1;
+
+        if (!inForecastWindow && !forceLive) {
+          return;
+        }
+
+        badgeEl.textContent = "更新氣象中...";
+        try {
+          let url = "";
+          if (inForecastWindow) {
+            url = `https://api.open-meteo.com/v1/forecast?latitude=${d.lat}&longitude=${d.lon}&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&start_date=${d.dateIso}&end_date=${d.dateIso}`;
+          } else {
+            url = `https://api.open-meteo.com/v1/forecast?latitude=${d.lat}&longitude=${d.lon}&current_weather=true&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=1`;
+          }
+
+          const res = await fetch(url);
+          if (!res.ok) throw new Error("API error");
+          const json = await res.json();
+
+          let resultObj = null;
+          if (inForecastWindow && json.daily && json.daily.temperature_2m_min && json.daily.temperature_2m_min.length > 0) {
+            const wDesc = decodeWeatherCode(json.daily.weathercode[0]);
+            const tMin = Math.round(json.daily.temperature_2m_min[0]);
+            const tMax = Math.round(json.daily.temperature_2m_max[0]);
+            const pop = json.daily.precipitation_probability_max ? json.daily.precipitation_probability_max[0] : 0;
+            resultObj = {
+              badge: "即時預報已更新",
+              badgeClass: "badge badge-green",
+              main: `${wDesc}｜${tMin}°C ~ ${tMax}°C｜降雨/雪 ${pop}%`,
+              sub: `地區：${d.locationName}（${d.dateIso} 官方氣象預報）`
+            };
+          } else if (json.current_weather) {
+            const wDesc = decodeWeatherCode(json.current_weather.weathercode);
+            const curT = Math.round(json.current_weather.temperature);
+            const tMin = json.daily ? Math.round(json.daily.temperature_2m_min[0]) : curT;
+            const tMax = json.daily ? Math.round(json.daily.temperature_2m_max[0]) : curT;
+            resultObj = {
+              badge: "當地即時實況",
+              badgeClass: "badge badge-yellow",
+              main: `${wDesc}｜現在 ${curT}°C（今日 ${tMin}°C ~ ${tMax}°C）`,
+              sub: `地區：${d.locationName}（Open-Meteo 即時觀測）`
+            };
+          }
+
+          if (resultObj) {
+            weatherCache[cacheKey] = resultObj;
+            if (appState.currentDay === dayNum) {
+              applyWeatherResult(resultObj);
+            }
+          }
+        } catch (err) {
+          badgeEl.textContent = "離線參考值";
+          badgeEl.className = "badge badge-aqua";
+        }
+      }
+
+      function applyWeatherResult(obj) {
+        const badgeEl = document.getElementById("weather-source-badge");
+        badgeEl.textContent = obj.badge;
+        badgeEl.className = obj.badgeClass;
+        document.getElementById("weather-main-text").textContent = obj.main;
+        document.getElementById("weather-sub-text").textContent = obj.sub;
+      }
+
+      function switchTab(sectionId) {
+        document.querySelectorAll(".tab-section").forEach(sec => sec.classList.remove("active"));
+        document.querySelectorAll(".tab-bar-btn").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.target === sectionId);
+        });
+        const target = document.getElementById(sectionId);
+        if (target) target.classList.add("active");
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
+
+        if (sectionId === "sec-itinerary") renderDay(appState.currentDay);
+        else if (sectionId === "sec-checklist") renderChecklist();
+        else if (sectionId === "sec-reference") renderReference();
+      }
+
+      function updateCountdown() {
+        const now = new Date();
+        const start = new Date(TRIP_START_ISO);
+        const end = new Date(TRIP_END_ISO);
+        const titleEl = document.getElementById("status-title");
+        const subEl = document.getElementById("status-sub");
+        const bodyEl = document.getElementById("status-body");
+
+        if (now < start) {
+          const diff = start - now;
+          const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+          const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+          const mins = Math.floor((diff / 1000 / 60) % 60);
+          const secs = Math.floor((diff / 1000) % 60);
+
+          const dEl = document.getElementById("cd-days");
+          if (dEl) {
+            dEl.textContent = String(days);
+            document.getElementById("cd-hours").textContent = String(hours).padStart(2, "0");
+            document.getElementById("cd-mins").textContent = String(mins).padStart(2, "0");
+            document.getElementById("cd-secs").textContent = String(secs).padStart(2, "0");
+          }
+        } else if (now >= start && now <= end) {
+          const startDayMidnight = new Date("2027-01-25T00:00:00+09:00");
+          const dayIndex = Math.min(5, Math.max(1, Math.floor((now - startDayMidnight) / (1000 * 60 * 60 * 24)) + 1));
+          const dayData = ITINERARY_DATA[dayIndex];
+          const nextEvent = dayData.events.find(ev => !appState.completedEvents[ev.id]) || dayData.events[dayData.events.length - 1];
+
+          titleEl.textContent = `🎌 旅程進行中｜${dayData.dayLabel}（${dayData.dateStr}）`;
+          subEl.textContent = "祝旅途愉快！";
+          bodyEl.innerHTML = `
+            <div style="background:#FFFFFF; border:1.5px solid #23406B; border-radius:10px; padding:10px 12px; margin-top:4px;">
+              <div style="font-size:0.85rem; color:#2F7D6B; font-weight:700;">下一個行程提醒（${nextEvent.time}）</div>
+              <div style="font-size:1.02rem; font-weight:900; margin-top:2px;">${nextEvent.title}</div>
+            </div>
+          `;
+        } else {
+          titleEl.textContent = "✨ 美好旅程圓滿完成";
+          subEl.textContent = "2027/01/25 - 01/29 北陸雙樂園 5 日";
+          bodyEl.innerHTML = `
+            <div style="background:#FFFFFF; border:1.5px solid #23406B; border-radius:10px; padding:10px 12px; margin-top:4px; font-weight:700;">
+              感謝這趟冬日雪國之旅！可至「住宿速查」查看五日總花費與匯出 CSV。
+            </div>
+          `;
+        }
+      }
+
+      function renderDay(dayNum) {
+        const data = ITINERARY_DATA[dayNum];
+        if (!data) return;
+
+        document.querySelectorAll(".day-pill").forEach(btn => {
+          btn.classList.toggle("active", Number(btn.dataset.day) === dayNum);
+        });
+
+        document.getElementById("summary-day-badge").textContent = `${data.dayLabel}｜${data.dateStr.slice(5)}`;
+        document.getElementById("outfit-text").textContent = data.outfit;
+        document.getElementById("hotel-mini-name").textContent = `🏨 ${data.hotel.name}`;
+        document.getElementById("hotel-mini-station").textContent = `鄰近：${data.hotel.station}`;
+        document.getElementById("hotel-mini-map").href = data.hotel.mapUrl;
+
+        const summaryBody = document.getElementById("daily-summary-body");
+        const toggleBtn = document.getElementById("btn-toggle-summary");
+        summaryBody.style.display = appState.summaryCollapsed ? "none" : "block";
+        toggleBtn.textContent = appState.summaryCollapsed ? "展開天氣與住宿 ▼" : "收合資訊 ▲";
+
+        fetchDayWeather(dayNum, false);
+
+        const container = document.getElementById("timeline-container");
+        container.innerHTML = "";
+
+        data.events.forEach((ev, idx) => {
+          const isDone = !!appState.completedEvents[ev.id];
+          const card = document.createElement("article");
+          card.className = `event-card type-${ev.type} timeline-animate ${isDone ? "completed" : ""}`;
+          card.style.animationDelay = `${idx * 0.04}s`;
+
+          let typeBadgeClass = "badge-aqua";
+          if (ev.type === "food") typeBadgeClass = "badge-yellow";
+          else if (ev.type === "shop") typeBadgeClass = "badge-pink";
+          else if (ev.type === "logistics") typeBadgeClass = "badge-green";
+
+          const mustGoHtml = ev.mustGo ? `<span class="badge badge-red">★ 必去</span>` : "";
+          const stayHtml = ev.stayTime ? `<span class="badge" style="background:#FFFFFF;">⏱ ${ev.stayTime}</span>` : "";
+          const detailsHtml = ev.details && ev.details.length
+            ? `<div class="event-details-box">${ev.details.map(d => `<div>• ${d}</div>`).join("")}</div>`
+            : "";
+
+          card.innerHTML = `
+            <div class="event-time-group">
+              <span class="event-time">${ev.time}</span>
+              <span class="badge ${typeBadgeClass}">${ev.typeLabel}</span>
+              ${mustGoHtml}
+              ${stayHtml}
+            </div>
+            <h3 class="event-title">${ev.title}</h3>
+            <p class="event-desc">${ev.desc}</p>
+            ${detailsHtml}
+            <div class="event-actions">
+              <button type="button" class="btn-check ${isDone ? "checked" : ""}" data-event-id="${ev.id}">
+                ${isDone ? "✓ 已完成" : "○ 標記完成"}
+              </button>
+              <a href="${ev.mapUrl}" target="_blank" rel="noopener" class="btn-sm btn-blue">📍 開啟地圖</a>
+            </div>
+          `;
+          container.appendChild(card);
+
+          if (ev.transitAfter) {
+            const transit = document.createElement("div");
+            transit.className = "transit-connector timeline-animate";
+            transit.style.animationDelay = `${idx * 0.04 + 0.02}s`;
+            transit.innerHTML = `
+              <div class="transit-line"></div>
+              <div class="transit-box">
+                <div class="transit-header">
+                  <span>${ev.transitAfter.mode}</span>
+                  <span>｜${ev.transitAfter.duration}</span>
+                </div>
+                <div class="transit-sub">${ev.transitAfter.route}</div>
+              </div>
+            `;
+            container.appendChild(transit);
+          }
+        });
+
+        document.getElementById("expense-day-title").textContent = `${data.dayLabel}（${data.dateStr.slice(5)}）`;
+        document.getElementById("jpy-rate-input").value = appState.jpyRate;
+        const payerInp = document.getElementById("exp-payer");
+        if (payerInp && !payerInp.value && appState.payerName) {
+          payerInp.value = appState.payerName;
+        }
+        updateSyncBadge();
+        renderDailyExpenses();
+      }
+
+      function setRefSyncMsg(text, isError) {
+        const msgEl = document.getElementById("gas-sync-msg");
+        if (!msgEl) return;
+        msgEl.textContent = text || "";
+        msgEl.style.color = isError ? "var(--mentaiko-red)" : "var(--pine-green)";
+      }
+
+      function formatNowHHMM() {
+        const d = new Date();
+        return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      }
+
+      function formatNowDateTime() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function countPendingChanges() {
+        let pendingAdds = 0;
+        [1, 2, 3, 4, 5].forEach(d => {
+          (appState.expenses[d] || []).forEach(item => {
+            if (item.pendingSync) pendingAdds++;
+          });
+        });
+        return pendingAdds + (appState.pendingDeletes || []).length;
+      }
+
+      function getAllLocalExpenses() {
+        const all = [];
+        [1, 2, 3, 4, 5].forEach(d => {
+          (appState.expenses[d] || []).forEach(item => {
+            all.push({ ...item, date: item.date || ITINERARY_DATA[d].dateIso });
+          });
+        });
+        return all;
+      }
+
+      function dateToDayNum(dateStr) {
+        const s = String(dateStr || "").trim().slice(0, 10);
+        for (let d = 1; d <= 5; d++) {
+          if (ITINERARY_DATA[d].dateIso === s) return d;
+        }
+        if (s && s < ITINERARY_DATA[1].dateIso) return 1;
+        if (s && s > ITINERARY_DATA[5].dateIso) return 5;
+        return 1;
+      }
+
+      function refreshBudgetViews() {
+        renderDailyExpenses();
+        const refSec = document.getElementById("sec-reference");
+        if (refSec && refSec.classList.contains("active")) {
+          renderReferenceTotals();
+        }
+      }
+
+      function updateSyncBadge(overrideText, overrideClass) {
+        const badge = document.getElementById("sync-status-badge");
+        const syncBtn = document.getElementById("btn-sync-now");
+        const refBadge = document.getElementById("ref-sync-status");
+        const url = getActiveGasUrl();
+        const pendingCount = countPendingChanges();
+
+        if (syncBtn) syncBtn.style.display = url ? "inline-flex" : "none";
+
+        let text = "📱 手機本機自動儲存";
+        let cls = "badge badge-aqua";
+        let refText = "尚未連線";
+        let refCls = "badge badge-aqua";
+
+        if (overrideText) {
+          text = overrideText;
+          cls = overrideClass || "badge badge-aqua";
+          refText = overrideText;
+          refCls = overrideClass || "badge badge-aqua";
+        } else if (url) {
+          if (pendingCount > 0) {
+            text = `⏳ ${pendingCount} 筆待同步`;
+            cls = "badge badge-yellow";
+            refText = `已連線・${pendingCount} 筆待同步`;
+            refCls = "badge badge-yellow";
+          } else if (appState.lastSyncTime) {
+            text = `☁️ 已同步 ${appState.lastSyncTime}`;
+            cls = "badge badge-green";
+            refText = `已連線（${appState.lastSyncTime}）`;
+            refCls = "badge badge-green";
+          } else {
+            text = "☁️ 已連線 Google 試算表";
+            cls = "badge badge-green";
+            refText = "已連線";
+            refCls = "badge badge-green";
+          }
+        }
+
+        if (badge) {
+          badge.textContent = text;
+          badge.className = cls;
+        }
+        if (refBadge) {
+          refBadge.textContent = refText;
+          refBadge.className = refCls;
+        }
+      }
+
+      async function postGasAction(payload) {
+        const url = getActiveGasUrl();
+        if (!url) throw new Error("尚未設定同步網址");
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (!json || json.ok === false) {
+          throw new Error((json && json.error) || "試算表回應異常");
+        }
+        return json;
+      }
+
+      async function flushPendingSync() {
+        const url = getActiveGasUrl();
+        if (!url) return;
+
+        // 先送出待刪除項目
+        const deletes = [...(appState.pendingDeletes || [])];
+        const remainingDeletes = [];
+        for (const delId of deletes) {
+          try {
+            await postGasAction({ action: "delete", id: String(delId) });
+          } catch (e) {
+            remainingDeletes.push(delId);
+          }
+        }
+        appState.pendingDeletes = remainingDeletes;
+
+        // 再批次送出待同步新增項目
+        const pendingAdds = getAllLocalExpenses().filter(item => item.pendingSync);
+        if (pendingAdds.length > 0) {
+          await postGasAction({ action: "batchAdd", records: pendingAdds });
+          [1, 2, 3, 4, 5].forEach(d => {
+            appState.expenses[d] = (appState.expenses[d] || []).map(item =>
+              item.pendingSync ? { ...item, pendingSync: false } : item
+            );
+          });
+        }
+        saveState();
+      }
+
+      async function syncFromGoogleSheet(options) {
+        const opts = options || {};
+        const url = getActiveGasUrl();
+        if (!url) {
+          if (opts.showMsg) setRefSyncMsg("請先貼上 Google Apps Script 部署網址。", true);
+          updateSyncBadge();
+          return false;
+        }
+        if (isSyncing) return false;
+        isSyncing = true;
+        lastSyncAttemptMs = Date.now();
+        updateSyncBadge("🔄 同步試算表中...", "badge badge-yellow");
+        if (opts.showMsg) setRefSyncMsg("正在與 Google 試算表雙向同步...", false);
+
+        try {
+          // 先補傳離線時的變更
+          await flushPendingSync();
+
+          const sep = url.includes("?") ? "&" : "?";
+          const res = await fetch(`${url}${sep}t=${Date.now()}`, { method: "GET" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          if (!json || json.ok === false || !Array.isArray(json.records)) {
+            throw new Error((json && json.error) || "回傳格式不正確（請確認 Code.gs 已部署最新版本）");
+          }
+
+          const deleteSet = new Set((appState.pendingDeletes || []).map(String));
+          const merged = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+          const cloudIds = new Set();
+
+          json.records.forEach(rec => {
+            const rid = String(rec.id || "");
+            if (rid && deleteSet.has(rid)) return;
+            if (rid) cloudIds.add(rid);
+            const dayNum = dateToDayNum(rec.date);
+            merged[dayNum].push({
+              ...rec,
+              id: rid || `sheet-${dayNum}-${merged[dayNum].length}`,
+              pendingSync: false
+            });
+          });
+
+          // 保留尚未成功上傳的本機 pendingSync 記錄，避免離線輸入遺失
+          [1, 2, 3, 4, 5].forEach(d => {
+            (appState.expenses[d] || []).forEach(localItem => {
+              const lid = String(localItem.id || "");
+              if (localItem.pendingSync && !cloudIds.has(lid) && !deleteSet.has(lid)) {
+                merged[d].push(localItem);
+              }
+            });
+          });
+
+          appState.expenses = merged;
+          appState.lastSyncTime = formatNowHHMM();
+          saveState();
+          refreshBudgetViews();
+          updateSyncBadge();
+          if (opts.showMsg) {
+            setRefSyncMsg(`✓ 同步完成！共讀取 ${json.records.length} 筆雲端記帳（${appState.lastSyncTime}）`, false);
+          }
+          return true;
+        } catch (err) {
+          console.warn("Google Sheet sync failed:", err);
+          updateSyncBadge("⚠️ 同步失敗・顯示本機快取", "badge badge-yellow");
+          if (opts.showMsg) {
+            setRefSyncMsg(`⚠️ 無法連線：${err.message}。請確認部署權限設為「所有人」且網址以 /exec 結尾。`, true);
+          }
+          return false;
+        } finally {
+          isSyncing = false;
+        }
+      }
+
+      async function syncToGoogleSheet(record) {
+        const url = getActiveGasUrl();
+        if (!url) return;
+        updateSyncBadge("☁️ 寫入試算表中...", "badge badge-yellow");
+        try {
+          await postGasAction({ action: "add", record });
+          [1, 2, 3, 4, 5].forEach(d => {
+            appState.expenses[d] = (appState.expenses[d] || []).map(item =>
+              String(item.id) === String(record.id) ? { ...item, pendingSync: false } : item
+            );
+          });
+          appState.lastSyncTime = formatNowHHMM();
+          saveState();
+          refreshBudgetViews();
+          updateSyncBadge();
+        } catch (e) {
+          console.warn("Google Sheet add failed:", e);
+          [1, 2, 3, 4, 5].forEach(d => {
+            appState.expenses[d] = (appState.expenses[d] || []).map(item =>
+              String(item.id) === String(record.id) ? { ...item, pendingSync: true } : item
+            );
+          });
+          saveState();
+          refreshBudgetViews();
+          updateSyncBadge("⚠️ 暫存本機・待恢復連線同步", "badge badge-yellow");
+        }
+      }
+
+      async function deleteExpenseFromSheet(id, wasPendingOnly) {
+        const url = getActiveGasUrl();
+        if (!url || wasPendingOnly) return;
+        updateSyncBadge("☁️ 從試算表刪除中...", "badge badge-yellow");
+        try {
+          await postGasAction({ action: "delete", id: String(id) });
+          appState.lastSyncTime = formatNowHHMM();
+          saveState();
+          updateSyncBadge();
+        } catch (e) {
+          console.warn("Google Sheet delete failed:", e);
+          if (!appState.pendingDeletes.includes(String(id))) {
+            appState.pendingDeletes.push(String(id));
+          }
+          saveState();
+          updateSyncBadge("⚠️ 刪除待同步", "badge badge-yellow");
+        }
+      }
+
+      async function uploadLocalExpensesToSheet() {
+        const url = getActiveGasUrl();
+        if (!url) {
+          setRefSyncMsg("請先貼上並儲存 Apps Script 同步網址。", true);
+          return;
+        }
+        const localAll = getAllLocalExpenses();
+        if (localAll.length === 0) {
+          setRefSyncMsg("目前本機沒有需要上傳的記帳資料。", false);
+          return;
+        }
+        setRefSyncMsg(`正在上傳 ${localAll.length} 筆本機記帳（自動略過重複 ID）...`, false);
+        try {
+          const res = await postGasAction({ action: "batchAdd", records: localAll });
+          [1, 2, 3, 4, 5].forEach(d => {
+            appState.expenses[d] = (appState.expenses[d] || []).map(item => ({ ...item, pendingSync: false }));
+          });
+          saveState();
+          await syncFromGoogleSheet({ showMsg: false });
+          setRefSyncMsg(`✓ 上傳完成！新增 ${res.added || 0} 筆、略過重複 ${res.skipped || 0} 筆。`, false);
+        } catch (err) {
+          setRefSyncMsg(`⚠️ 上傳失敗：${err.message}`, true);
+        }
+      }
+
+      function addExpense() {
+        const noteEl = document.getElementById("exp-note");
+        const catEl = document.getElementById("exp-category");
+        const payEl = document.getElementById("exp-payment");
+        const curEl = document.getElementById("exp-currency");
+        const amtEl = document.getElementById("exp-amount");
+        const payerEl = document.getElementById("exp-payer");
+        const remEl = document.getElementById("exp-remark");
+        const feeEl = document.getElementById("exp-fee-check");
+
+        const note = noteEl.value.trim() || "旅遊消費";
+        const rawAmt = parseFloat(amtEl.value);
+        if (isNaN(rawAmt) || rawAmt <= 0) {
+          amtEl.focus();
+          return;
+        }
+
+        const currency = curEl.value;
+        const rate = appState.jpyRate;
+        const hasFee = feeEl.checked;
+        let jpy = 0, feeJpy = 0, ntd = 0, feeNtd = 0;
+
+        if (currency === "JPY") {
+          jpy = Math.round(rawAmt);
+          feeJpy = hasFee ? Math.round(jpy * 0.015) : 0;
+          ntd = Math.round(jpy * rate);
+          feeNtd = hasFee ? Math.round(ntd * 0.015) : 0;
+        } else {
+          ntd = Math.round(rawAmt);
+          feeNtd = hasFee ? Math.round(ntd * 0.015) : 0;
+        }
+
+        const payer = payerEl ? payerEl.value.trim() : "";
+        if (payer) appState.payerName = payer;
+
+        const dayInfo = ITINERARY_DATA[appState.currentDay];
+        const record = {
+          id: `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          date: dayInfo.dateIso,
+          note,
+          payer,
+          category: catEl.value,
+          payment: payEl.value,
+          currency,
+          jpy,
+          feeJpy,
+          ntd,
+          feeNtd,
+          rate: currency === "JPY" ? rate : "-",
+          remark: remEl.value.trim(),
+          createdAt: formatNowDateTime(),
+          pendingSync: !!getActiveGasUrl()
+        };
+
+        const dayList = appState.expenses[appState.currentDay] || [];
+        dayList.push(record);
+        appState.expenses[appState.currentDay] = dayList;
+
+        noteEl.value = "";
+        amtEl.value = "";
+        remEl.value = "";
+        saveState();
+        refreshBudgetViews();
+        syncToGoogleSheet(record);
+      }
+
+      function renderDailyExpenses() {
+        const listEl = document.getElementById("daily-expense-list");
+        const totalEl = document.getElementById("daily-expense-total");
+        const dayList = appState.expenses[appState.currentDay] || [];
+
+        listEl.innerHTML = "";
+        let sumJpy = 0;
+        let sumNtd = 0;
+
+        if (dayList.length === 0) {
+          listEl.innerHTML = `<li style="text-align:center; color:var(--pine-green); font-size:0.9rem; padding:6px;">尚未記錄本日花費</li>`;
+        } else {
+          dayList.forEach(item => {
+            const itemJpyTotal = (item.jpy || 0) + (item.feeJpy || 0);
+            const itemNtdTotal = (item.ntd || 0) + (item.feeNtd || 0);
+            sumJpy += itemJpyTotal;
+            sumNtd += itemNtdTotal;
+
+            const catBadge = item.category === "代購項目"
+              ? `<span class="badge badge-pink" style="font-size:0.75rem;">代購</span>`
+              : `<span class="badge badge-yellow" style="font-size:0.75rem;">總花費</span>`;
+
+            const pendingBadge = item.pendingSync
+              ? `<span class="badge badge-yellow" style="font-size:0.72rem;">待同步</span>`
+              : "";
+
+            const payerBadge = item.payer
+              ? `<span class="badge badge-aqua" style="font-size:0.72rem;">👤 ${escapeHtml(item.payer)}</span>`
+              : "";
+
+            const amountText = item.currency === "JPY"
+              ? `¥${itemJpyTotal.toLocaleString()}（約 NT$${itemNtdTotal.toLocaleString()}）`
+              : `NT$${itemNtdTotal.toLocaleString()}（台幣直付）`;
+
+            const li = document.createElement("li");
+            li.className = "expense-item";
+            li.innerHTML = `
+              <div style="flex:1; min-width:0;">
+                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                  ${catBadge}
+                  ${payerBadge}
+                  <strong>${escapeHtml(item.note)}</strong>
+                  ${pendingBadge}
+                </div>
+                <div style="font-size:0.86rem; color:var(--pine-green); margin-top:2px;">
+                  ${amountText}｜${escapeHtml(item.payment || "Cash")}
+                  ${item.remark ? `｜${escapeHtml(item.remark)}` : ""}
+                </div>
+              </div>
+              <button type="button" class="btn-del" data-del-exp="${escapeHtml(item.id)}">刪除</button>
+            `;
+            listEl.appendChild(li);
+          });
+        }
+
+        totalEl.textContent = `¥${sumJpy.toLocaleString()}（約 NT$${sumNtd.toLocaleString()}）`;
+      }
+
+      function exportExpensesCsv() {
+        const rows = [["ID", "日期", "分類", "項目", "付款人", "幣別", "費用(NTD)", "手續費(NTD)", "費用(JPY)", "手續費(JPY)", "匯率", "結帳方式", "備註", "記錄時間"]];
+        [1, 2, 3, 4, 5].forEach(d => {
+          (appState.expenses[d] || []).forEach(item => {
+            rows.push([
+              item.id || "",
+              item.date || ITINERARY_DATA[d].dateIso,
+              item.category || "總花費",
+              item.note,
+              item.payer || "",
+              item.currency || "JPY",
+              item.ntd || 0,
+              item.feeNtd || 0,
+              item.jpy || 0,
+              item.feeJpy || 0,
+              item.rate || "-",
+              item.payment || "Cash",
+              item.remark || "",
+              item.createdAt || ""
+            ]);
+          });
+        });
+
+        const csvContent = "\uFEFF" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "2027_名古屋北陸旅遊花費.csv";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function renderChecklist() {
+        const todoUl = document.getElementById("list-todo");
+        const packUl = document.getElementById("list-packing");
+        todoUl.innerHTML = "";
+        packUl.innerHTML = "";
+
+        let total = 0;
+        let completed = 0;
+
+        ["todo", "packing"].forEach(cat => {
+          const targetUl = cat === "todo" ? todoUl : packUl;
+          appState.checklist[cat].forEach(item => {
+            total++;
+            if (item.done) completed++;
+
+            const li = document.createElement("li");
+            li.className = `checklist-li ${item.done ? "done" : ""}`;
+            li.innerHTML = `
+              <label class="cl-label">
+                <input type="checkbox" class="cl-checkbox" data-cl-cat="${cat}" data-cl-id="${item.id}" ${item.done ? "checked" : ""} />
+                <span class="cl-text">${escapeHtml(item.text)}</span>
+              </label>
+              <button type="button" class="btn-del" data-del-cl-cat="${cat}" data-del-cl-id="${item.id}">移除</button>
+            `;
+            targetUl.appendChild(li);
+          });
+        });
+
+        const pct = total === 0 ? 0 : Math.round((completed / total) * 100);
+        document.getElementById("cl-count-text").textContent = `已完成 ${completed} / ${total} 項`;
+        document.getElementById("cl-percent-text").textContent = `${pct}%`;
+        document.getElementById("cl-progress-bar").style.width = `${pct}%`;
+      }
+
+      function renderReferenceTotals() {
+        const breakdownEl = document.getElementById("total-budget-breakdown");
+        if (!breakdownEl) return;
+        breakdownEl.innerHTML = "";
+        let grandJpy = 0;
+        let grandNtd = 0;
+
+        [1, 2, 3, 4, 5].forEach(d => {
+          const list = appState.expenses[d] || [];
+          const dayJpy = list.reduce((acc, cur) => acc + (cur.jpy || 0) + (cur.feeJpy || 0), 0);
+          const dayNtd = list.reduce((acc, cur) => acc + (cur.ntd || 0) + (cur.feeNtd || 0), 0);
+          grandJpy += dayJpy;
+          grandNtd += dayNtd;
+
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex; justify-content:space-between; padding:8px 10px; background:var(--bg-pale-green); border-radius:8px; font-size:0.94rem;";
+          row.innerHTML = `
+            <span><strong>Day ${d}</strong>（${ITINERARY_DATA[d].dateStr.slice(5)}）</span>
+            <span>¥${dayJpy.toLocaleString()}（約 NT$${dayNtd.toLocaleString()}）</span>
+          `;
+          breakdownEl.appendChild(row);
+        });
+
+        document.getElementById("grand-total-jpy").textContent = `¥${grandJpy.toLocaleString()}`;
+        document.getElementById("grand-total-twd").textContent = `約 NT$${grandNtd.toLocaleString()}`;
+      }
+
+      function renderReference() {
+        document.getElementById("gas-webhook-url").value = appState.gasUrl || DEFAULT_GAS_URL || "";
+        document.getElementById("personal-booking-notes").value = appState.bookingNotes || "";
+        updateSyncBadge();
+        renderReferenceTotals();
+
+        const hotelContainer = document.getElementById("hotel-reference-list");
+        hotelContainer.innerHTML = "";
+
+        [1, 2, 3, 4].forEach(d => {
+          const dayInfo = ITINERARY_DATA[d];
+          const h = dayInfo.hotel;
+          const div = document.createElement("div");
+          div.className = "hotel-card";
+          div.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <span class="badge badge-aqua">第 ${d} 晚｜${dayInfo.dateStr.slice(5)}</span>
+              ${h.isDemo ? `<span class="badge badge-demo">示範飯店・待確認</span>` : ""}
+            </div>
+            <h3 style="margin-top:8px;">${h.name}</h3>
+            <div class="info-grid">
+              <div><strong>📍 詳細地址：</strong>${h.address}</div>
+              <div><strong>🚉 最近車站：</strong>${h.station}</div>
+              <div><strong>🚶 步行資訊：</strong>${h.walkTime}</div>
+              <div><strong>🕒 入住 / 退房：</strong>入住 ${h.checkIn} ｜ 退房 ${h.checkOut}</div>
+              <div><strong>🔖 訂房編號：</strong>${h.bookingRef}</div>
+            </div>
+            <a href="${h.mapUrl}" target="_blank" rel="noopener" class="btn-sm btn-blue" style="width:100%;">📍 開啟 Google 地圖導航</a>
+          `;
+          hotelContainer.appendChild(div);
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      /* =======================================================================
+         PASSCODE LOCK LOGIC (Default Passcode: 20270125)
+         ======================================================================= */
+      const TRIP_PASSCODE = "20270125";
+      const UNLOCK_STORAGE_KEY = "nagoya_hokuriku_2027_unlocked";
+
+      function initPasscodeLock() {
+        const overlay = document.getElementById("passcode-overlay");
+        const card = document.getElementById("passcode-card");
+        const form = document.getElementById("passcode-form");
+        const input = document.getElementById("passcode-input");
+        const errEl = document.getElementById("passcode-error");
+
+        try {
+          if (localStorage.getItem(UNLOCK_STORAGE_KEY) === "true") {
+            overlay.classList.add("unlocked");
+            return;
+          }
+        } catch (e) {}
+
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          const val = (input.value || "").trim();
+          if (val === TRIP_PASSCODE) {
+            try {
+              localStorage.setItem(UNLOCK_STORAGE_KEY, "true");
+            } catch (err) {}
+            overlay.classList.add("unlocked");
+          } else {
+            errEl.textContent = "❌ 密碼不正確，請再試一次（提示：出發日期 8 碼）";
+            input.value = "";
+            input.focus();
+            card.classList.remove("shake-anim");
+            void card.offsetWidth;
+            card.classList.add("shake-anim");
+          }
+        });
+      }
+
+      document.addEventListener("DOMContentLoaded", function () {
+        initPasscodeLock();
+        setupNativeAppMeta();
+        loadState();
+
+        const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+        if (isStandalone) {
+          document.getElementById("btn-open-install").classList.add("hidden");
+        }
+
+        window.addEventListener("beforeinstallprompt", function (e) {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          document.getElementById("android-native-prompt-box").style.display = "block";
+        });
+
+        const installModal = document.getElementById("install-modal");
+        document.getElementById("btn-open-install").addEventListener("click", function () {
+          const isAndroid = /Android/i.test(navigator.userAgent);
+          if (isAndroid) {
+            document.getElementById("tab-os-android").click();
+          } else {
+            document.getElementById("tab-os-ios").click();
+          }
+          installModal.classList.add("open");
+        });
+
+        document.getElementById("btn-close-modal").addEventListener("click", function () {
+          installModal.classList.remove("open");
+        });
+
+        installModal.addEventListener("click", function (e) {
+          if (e.target === installModal) installModal.classList.remove("open");
+        });
+
+        document.getElementById("tab-os-ios").addEventListener("click", function () {
+          this.classList.add("active");
+          document.getElementById("tab-os-android").classList.remove("active");
+          document.getElementById("guide-ios").style.display = "grid";
+          document.getElementById("guide-android").style.display = "none";
+        });
+
+        document.getElementById("tab-os-android").addEventListener("click", function () {
+          this.classList.add("active");
+          document.getElementById("tab-os-ios").classList.remove("active");
+          document.getElementById("guide-android").style.display = "grid";
+          document.getElementById("guide-ios").style.display = "none";
+        });
+
+        document.getElementById("btn-trigger-pwa-install").addEventListener("click", async function () {
+          if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            installModal.classList.remove("open");
+          }
+        });
+
+        document.querySelectorAll(".tab-bar-btn").forEach(btn => {
+          btn.addEventListener("click", function () {
+            switchTab(this.dataset.target);
+          });
+        });
+
+        document.getElementById("btn-jump-itinerary").addEventListener("click", function () {
+          switchTab("sec-itinerary");
+        });
+
+        document.querySelectorAll(".day-pill").forEach(pill => {
+          pill.addEventListener("click", function () {
+            appState.currentDay = Number(this.dataset.day);
+            saveState();
+            renderDay(appState.currentDay);
+          });
+        });
+
+        document.getElementById("btn-toggle-summary").addEventListener("click", function () {
+          appState.summaryCollapsed = !appState.summaryCollapsed;
+          saveState();
+          renderDay(appState.currentDay);
+        });
+
+        document.getElementById("btn-refresh-weather").addEventListener("click", function () {
+          fetchDayWeather(appState.currentDay, true);
+        });
+
+        document.getElementById("timeline-container").addEventListener("click", function (e) {
+          const checkBtn = e.target.closest(".btn-check");
+          if (checkBtn) {
+            const evId = checkBtn.dataset.eventId;
+            appState.completedEvents[evId] = !appState.completedEvents[evId];
+            saveState();
+            renderDay(appState.currentDay);
+            updateCountdown();
+          }
+        });
+
+        document.getElementById("jpy-rate-input").addEventListener("change", function () {
+          const val = parseFloat(this.value);
+          if (!isNaN(val) && val > 0) {
+            appState.jpyRate = val;
+            saveState();
+            renderDailyExpenses();
+          }
+        });
+
+        document.getElementById("exp-payment").addEventListener("change", function () {
+          document.getElementById("exp-fee-check").checked = this.value.includes("卡") && !this.value.includes("IC");
+        });
+
+        document.getElementById("btn-add-expense").addEventListener("click", addExpense);
+
+        document.getElementById("daily-expense-list").addEventListener("click", function (e) {
+          const delBtn = e.target.closest("[data-del-exp]");
+          if (delBtn) {
+            const id = String(delBtn.dataset.delExp);
+            const dayList = appState.expenses[appState.currentDay] || [];
+            const target = dayList.find(x => String(x.id) === id);
+            const wasPendingOnly = !!(target && target.pendingSync);
+            appState.expenses[appState.currentDay] = dayList.filter(x => String(x.id) !== id);
+            saveState();
+            refreshBudgetViews();
+            deleteExpenseFromSheet(id, wasPendingOnly);
+          }
+        });
+
+        document.getElementById("btn-add-todo").addEventListener("click", function () {
+          const inp = document.getElementById("add-todo-input");
+          const text = inp.value.trim();
+          if (!text) return;
+          appState.checklist.todo.push({ id: `todo-${Date.now()}`, text, done: false });
+          inp.value = "";
+          saveState();
+          renderChecklist();
+        });
+
+        document.getElementById("btn-add-packing").addEventListener("click", function () {
+          const inp = document.getElementById("add-packing-input");
+          const text = inp.value.trim();
+          if (!text) return;
+          appState.checklist.packing.push({ id: `pk-${Date.now()}`, text, done: false });
+          inp.value = "";
+          saveState();
+          renderChecklist();
+        });
+
+        document.getElementById("sec-checklist").addEventListener("change", function (e) {
+          const cb = e.target.closest(".cl-checkbox");
+          if (cb) {
+            const cat = cb.dataset.clCat;
+            const id = cb.dataset.clId;
+            const item = appState.checklist[cat].find(x => x.id === id);
+            if (item) {
+              item.done = cb.checked;
+              saveState();
+              renderChecklist();
+            }
+          }
+        });
+
+        document.getElementById("sec-checklist").addEventListener("click", function (e) {
+          const delBtn = e.target.closest("[data-del-cl-id]");
+          if (delBtn) {
+            const cat = delBtn.dataset.delClCat;
+            const id = delBtn.dataset.delClId;
+            appState.checklist[cat] = appState.checklist[cat].filter(x => x.id !== id);
+            saveState();
+            renderChecklist();
+          }
+        });
+
+        document.getElementById("btn-export-csv").addEventListener("click", exportExpensesCsv);
+
+        document.getElementById("btn-sync-now").addEventListener("click", function () {
+          syncFromGoogleSheet({ showMsg: false });
+        });
+
+        document.getElementById("btn-ref-sync-now").addEventListener("click", function () {
+          syncFromGoogleSheet({ showMsg: true });
+        });
+
+        document.getElementById("btn-upload-local").addEventListener("click", uploadLocalExpensesToSheet);
+
+        document.getElementById("btn-copy-share-link").addEventListener("click", async function () {
+          const url = getActiveGasUrl();
+          if (!url) {
+            setRefSyncMsg("請先貼上並儲存 Apps Script 同步網址，再複製旅伴共用連結。", true);
+            return;
+          }
+          const shareUrl = `${window.location.origin}${window.location.pathname}?gas=${encodeURIComponent(url)}`;
+          try {
+            if (navigator.clipboard) {
+              await navigator.clipboard.writeText(shareUrl);
+            }
+            setRefSyncMsg("✓ 已複製旅伴共用連結！傳到群組，大家點開即自動綁定試算表。", false);
+            this.textContent = "✓ 已複製共用連結";
+            setTimeout(() => { this.textContent = "🔗 複製旅伴共用連結"; }, 2000);
+          } catch (e) {
+            prompt("請複製以下連結分享給旅伴：", shareUrl);
+          }
+        });
+
+        document.getElementById("btn-save-gas").addEventListener("click", async function () {
+          const urlVal = document.getElementById("gas-webhook-url").value.trim();
+          if (urlVal && !urlVal.startsWith("https://")) {
+            setRefSyncMsg("請輸入以 https:// 開頭的 Apps Script 網頁應用程式網址。", true);
+            return;
+          }
+          appState.gasUrl = urlVal;
+          saveState();
+          updateSyncBadge();
+          if (!urlVal) {
+            setRefSyncMsg("已清除自訂同步網址（改回本機儲存模式）。", false);
+            return;
+          }
+          this.textContent = "連線測試中...";
+          const ok = await syncFromGoogleSheet({ showMsg: true });
+          this.textContent = ok ? "✓ 已連線成功" : "儲存並測試連線";
+          setTimeout(() => { this.textContent = "儲存並測試連線"; }, 2000);
+        });
+
+        document.getElementById("btn-toggle-gas-guide").addEventListener("click", function () {
+          const panel = document.getElementById("gas-guide-panel");
+          panel.style.display = panel.style.display === "none" ? "block" : "none";
+        });
+
+        document.getElementById("btn-copy-gas-code").addEventListener("click", function () {
+          const codeText = document.getElementById("gas-sample-code").textContent;
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(codeText);
+            this.textContent = "✓ 已複製完整程式碼";
+            setTimeout(() => { this.textContent = "📋 一鍵複製完整程式碼"; }, 1800);
+          }
+        });
+
+        document.getElementById("personal-booking-notes").addEventListener("input", function () {
+          appState.bookingNotes = this.value;
+          saveState();
+        });
+
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "visible" && getActiveGasUrl() && Date.now() - lastSyncAttemptMs > 15000) {
+            syncFromGoogleSheet({ showMsg: false });
+          }
+        });
+
+        updateCountdown();
+        setInterval(updateCountdown, 1000);
+        renderDay(appState.currentDay);
+        if (getActiveGasUrl()) {
+          syncFromGoogleSheet({ showMsg: false });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
